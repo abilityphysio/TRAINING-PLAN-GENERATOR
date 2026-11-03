@@ -3,13 +3,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Training Plan Maker</title>
 <style>
-:root{--bg:#f4f6f5;--cd:#fff;--tx:#1b2421;--mu:#66736d;--ln:#d9e0dc;--ac:#128c4a;--at:#fff;--bb:#dcf8c6;--wn:#b3261e;color-scheme:light dark;padding-top:env(safe-area-inset-top,0)}
-@media(prefers-color-scheme:dark){:root{--bg:#101513;--cd:#1a2220;--tx:#e8efeb;--mu:#93a39b;--ln:#2c3834;--ac:#25b866;--at:#04140b;--bb:#1f4d35;--wn:#ff8a80}}
+:root{--bg:#3b3f43;--cd:#4a4f54;--in:#2c2f32;--tx:#ffffff;--mu:#d6d9dc;--ln:#6b7076;--ac:#ffffff;--at:#2c2f32;--bb:#2c2f32;--wn:#ffb4ab;color-scheme:dark;padding-top:env(safe-area-inset-top,0)}
+.ab{display:inline-block;background:#fff;color:#2c2f32;border-radius:8px;padding:1px 8px;font-weight:600;font-size:13px;margin-left:6px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;z-index:20}.gs{background:var(--cd);color:var(--tx);width:100%;max-width:540px;border-radius:16px 16px 0 0;padding:16px;border-top:3px solid var(--wn)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
 main{max-width:540px;margin:0 auto;padding:12px 12px 40px}
 .cd{background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:12px;margin:0 0 12px}
 .ac{border:1px solid var(--ln);border-radius:10px;padding:8px;margin:8px 0}
-input,select,textarea,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:9px;width:100%;min-width:0}
+input,select,textarea,button{font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--ln);border-radius:10px;padding:9px;width:100%;min-width:0}
 input[type=checkbox]{width:auto}textarea{min-height:170px}
 button{font-weight:600;cursor:pointer}button:disabled,input:disabled,select:disabled{opacity:.45}
 .on{background:var(--ac)!important;color:var(--at)!important;border-color:var(--ac)!important}.go{background:var(--ac);color:var(--at);border-color:var(--ac)}
@@ -25,8 +26,8 @@ button{font-weight:600;cursor:pointer}button:disabled,input:disabled,select:disa
 <script>
 var $=function(i){return document.getElementById(i)};
 // ---- SETTINGS: paste these after deploying the Apps Script ----
+var PAGE_VERSION="v16";
 var ENDPOINT="https://script.google.com/macros/s/AKfycbyuL1XanKshcx7EqJu7HPHCsRZhMR_yV2S9x4-PP4y1I4VhUVVZ2oE7rbAHmSAHaoeQDA/exec";
-var TOKEN="DEADLIFT IS A LIFE SAVER";   // must match Code.gs
 var DN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 var TYPES=['Easy','Recovery','Interval','Tempo','Long Run','Run'],LEN={Easy:5,Recovery:3,Interval:5,Tempo:5,'Long Run':10,Run:5};
 var LB=['NIL','RUN','WALK','SW','RIDE','SWIM'],SWF=['FULL BODY','LOWER BODY','UPPER BODY','CORE','UPPER BODY + CORE','LOWER BODY + CORE','UPPER BODY + LOWER BODY'];
@@ -50,9 +51,10 @@ function mkA(t){var s;if(t==='RUN'){s=mkS('Run','');s.type='RUN';s.seq=[mkStep('
 function mkRace(){var r=mkA('RUN');r.len=10;r.oth=75;r.style='Even';return r}
 function newWeek(){return{days:DN.map(function(n){return{n:n,link:null,AM:[mkA('NIL')],PM:null}})}}
 var S;
-function fresh(){S={ptype:'Weekly plan',name:'',phone:'',email:'',start:'',showDates:true,tab:'s',cur:0,sel:0,weeks:[newWeek()],race:mkRace(),out:null,hdr:'Ability Physiotherapy & Sports Injury Clinic',subj:'Your training plan',body:'',cc:false,prog:0,dup:[],status:''};S.race.len=10;S.race.oth=75}
+function fresh(){S={ptype:'Weekly plan',name:'',phone:'',email:'',start:'',showDates:true,tab:'s',cur:0,sel:0,weeks:[newWeek()],race:mkRace(),out:null,hdr:'Ability Physiotherapy & Sports Injury Clinic',subj:'Your training plan',body:'',notify:false,cc:false,prog:0,dup:[],status:''};S.race.len=10;S.race.oth=75}
 fresh();try{var sv=localStorage.getItem('rp7');if(sv)S=JSON.parse(sv)}catch(e){}
 if(!S.race||!S.race.seq)S.race=mkRace();
+loadPersist();
 if(!S.hdr||S.hdr==='Your name or clinic')S.hdr='Ability Physiotherapy & Sports Injury Clinic';
 var CX='',DIS='',CXS={sl:'',i:0},armed=false;
 function eff(wi,di){var w=S.weeks[wi],d=w.days[di];while(d.link!==null)d=w.days[d.link];return d}
@@ -87,7 +89,7 @@ function pT(p,c,s){if(p==='self')return' at self select pace';var r=pr(p,c,s);re
 function segTD(len,unit,r){var o={};if(unit==='m'||unit==='km'){var D=unit==='m'?len/1000:len;o.Dl=o.Dh=D;if(r){o.Tl=D*r.lo;o.Th=D*r.hi}}else{var T=unit==='sec'?len/60:len;o.Tl=o.Th=T;if(r){o.Dl=T/r.hi;o.Dh=T/r.lo}}return o}
 function stepInfo(s,b){var t=s.type,n,segs,line;if(!(t==='RUN-WALK'?(+b.run>0&&+b.reps>0):+b.len>0))return{line:'',T:{Dl:0,Dh:0,Tl:0,Th:0,d:1,t:1},empty:true};
  if(t==='RUN-WALK'){var dm=b.seg==='Distance';n=Math.max(1,Math.round(+b.reps||1));segs=[[b.run,dm?'m':'min',pr(b.pace,b.pc,s)],[b.walk,dm?'m':'sec',pr(b.wp,b.wc,s)]];
-  line='(Run '+b.run+(dm?' metres':' min')+pT(b.pace,b.pc,s)+' / Walk '+b.walk+(dm?' metres':' sec')+pT(b.wp,b.wc,s)+') x '+n}
+  line=n+' x (Run '+b.run+(dm?' metres':' min')+pT(b.pace,b.pc,s)+' / Walk '+b.walk+(dm?' metres':' sec')+pT(b.wp,b.wc,s)+')'}
  else if(t==='INTERVAL RUN'||t==='TEMPO RUN'){n=Math.max(1,Math.round(+b.reps||1));segs=[[b.len,b.unit,pr(b.pace,b.pc,s)]];if(n>1)segs.push([b.rV,b.rU,pr(b.rp,b.rpc,s)||{lo:b.rT==='Walk'?11:8,hi:b.rT==='Walk'?11:8}]);
   line=(n>1?n+' x ':(t==='TEMPO RUN'?'Tempo ':''))+b.len+' '+uL(b.unit)+pT(b.pace,b.pc,s)+(n>1?', rec '+b.rV+' '+uL(b.rU)+' '+String(b.rT).toLowerCase()+pT(b.rp,b.rpc,s):'')}
  else{n=1;segs=[[b.len,b.unit,pr(b.pace,b.pc,s)]];line=b.len+' '+uL(b.unit)+pT(b.pace,b.pc,s)}
@@ -167,19 +169,25 @@ function info(s){if(s.mode==='Walk')return'';var m=[],bad=false;
   return m.join(' ')}
  var nl=netLine(totals(s,true));if(nl)m.push('Outcome: '+nl+(s.seq.some(function(b){return b.k==='str'})&&s.type!=='STRIDES'?' (strides excluded)':''));return m.join(' ')}
 function wcHTML(s){return'<div class="g2"><div><label><input type="checkbox" data-s="wu"'+CX+DIS+(s.wu?' checked':'')+'> Warm-up</label><div style="margin-top:4px">'+si('wuV',s.wuV,1)+'</div><div style="margin-top:4px">'+ss('wuT',['Jog','Walk'],s.wuT||'Jog')+'</div></div><div><label><input type="checkbox" data-s="cd"'+CX+DIS+(s.cd?' checked':'')+'> Cool-down</label><div style="margin-top:4px">'+si('cdV',s.cdV,1)+'</div><div style="margin-top:4px">'+ss('cdT',['Jog','Walk'],s.cdT||'Walk')+'</div></div></div><div class="note">minutes</div>'}
+var PRE_RW=['R700/W50','R900/W100','R950/W50','R1200/W50','R1500/W100','R1550/W50','R1800/W200','R2900/W100','R3000/W200','R3500/W100','R4000/W200'];
+var PRE_INT=['R400/W1.5min','R400/J200','R800/W2min','R800/W200','R1000/W1.5min','R1200/J300','R1600/J400','R1600/W3min','R2000/J400'];
+function parsePre(a){var m=/^R(\d+(?:\.\d+)?)(k|min|s)?\/([JW])(\d+(?:\.\d+)?)(k|min|s)?$/.exec(a);if(!m)return null;var U={k:'km',min:'min',s:'sec'};return{len:+m[1],unit:U[m[2]]||'m',rT:m[3]==='W'?'Walk':'Jog',rV:+m[4],rU:U[m[5]]||'m'}}
+function sfx(u){return u==='km'?'k':u==='min'?'min':u==='sec'?'s':''}
+function abbrOf(s,b){var n=+b.reps||1;if(s.type==='RUN-WALK'){var dm=b.seg==='Distance';return n+'xR'+b.run+(dm?'':'min')+'/W'+b.walk+(dm?'':'s')}return n+'xR'+b.len+sfx(b.unit)+'/'+(b.rT==='Walk'?'W':'J')+b.rV+sfx(b.rU)}
+function presetSel(l){return'<select data-pre="1"'+CX+CY+DIS+'>'+opt([['','Choose a preset...']].concat(l.map(function(x){return[x,x]})),'')+'</select>'}
 function pcSel(b,f,cf,opts){return ss(f,opts,b[f])+(b[f]==='custom'?si(cf,b[cf]||'',0,'placeholder="6:10 or 6:00-6:20"'):'')}
 function rmBtn(i,lab){return DIS?'':'<button class="sm" data-a="rmb:'+CXS.sl+':'+CXS.i+':'+i+'">'+lab+'</button>'}
-function stepEd(s,b,i,sn,race){var t=s.type,n=Math.max(1,Math.round(+b.reps||1)),h='<div class="ac" style="margin:6px 0"><span class="fl">Step '+sn+'</span>';CY=' data-bk="'+i+'"';
+function stepEd(s,b,i,sn,race){var t=s.type,n=Math.max(1,Math.round(+b.reps||1)),h='<div class="ac" style="margin:6px 0"><span class="fl">Step '+sn+((t==='RUN-WALK'||t==='INTERVAL RUN')?' <span class="ab">'+abbrOf(s,b)+'</span>':'')+'</span>';CY=' data-bk="'+i+'"';
  if(t==='RUN-WALK'){var dm=b.seg==='Distance',o=segOpts2(dm);
-  h+='<div class="g3">'+F('Segments by',ss('seg',['Distance','Time'],b.seg))+F('Run',ss('run',o.run,b.run,1))+F('Walk',ss('walk',o.walk,b.walk,1))+'</div><div class="g3">'+F('Repeats (x)',si('reps',b.reps,1))+F('Run pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+F('Walk pace /km',pcSel(b,'wp','wc',WP))+'</div>'}
- else if(t==='INTERVAL RUN'||t==='TEMPO RUN'){h+='<div class="g3">'+F(t==='TEMPO RUN'?'Sets (x)':'Reps (x)',si('reps',b.reps,1))+F('Length',si('len',b.len,1))+F('Unit',ss('unit',UN,b.unit))+'</div><div class="g2">'+F('Run pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+'<span></span></div>';
+  h+='<div class="g2">'+F('Preset (editable after picking)',presetSel(PRE_RW))+'<span></span></div><div class="g3">'+F('Segments by',ss('seg',['Distance','Time'],b.seg))+F('Run',ss('run',o.run,b.run,1))+F('Walk',ss('walk',o.walk,b.walk,1))+'</div><div class="g3">'+F('Repeats (x)',si('reps',b.reps,1))+F('Run pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+F('Walk pace /km',pcSel(b,'wp','wc',WP))+'</div>'}
+ else if(t==='INTERVAL RUN'||t==='TEMPO RUN'){if(t==='INTERVAL RUN')h+='<div class="g2">'+F('Preset (editable after picking)',presetSel(PRE_INT))+'<span></span></div>';h+='<div class="g3">'+F(t==='TEMPO RUN'?'Sets (x)':'Reps (x)',si('reps',b.reps,1))+F('Length',si('len',b.len,1))+F('Unit',ss('unit',UN,b.unit))+'</div><div class="g2">'+F('Run pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+'<span></span></div>';
   if(n>1)h+='<div class="g3">'+F('Recovery',si('rV',b.rV,1))+F('Rec. unit',ss('rU',UN,b.rU))+F('Rec. type',ss('rT',['Jog','Walk'],b.rT))+'</div><div class="g2">'+F('Recovery pace /km',pcSel(b,'rp','rpc',b.rT==='Walk'?WP:pcOpts('rec',false)))+'<span></span></div>';
   else h+='<div class="note">'+(t==='TEMPO RUN'?'Sets 1 is one continuous tempo. More than 1 adds recovery.':'Reps above 1 adds recovery.')+'</div>'}
  else h+='<div class="g3">'+F('Length',si('len',b.len,1))+F('Unit',ss('unit',UN,b.unit))+'<span></span></div><div class="g2">'+F('Run pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+'<span></span></div>';
- var si0=stepInfo(s,b),x=dtLine(si0.T);h+='<div class="note"><b>'+(si0.empty?'Add a length. A step with no length is left out of the output.':'Outcome: '+(x||'add a pace to see the time'))+'</b></div>';
+ var si0=stepInfo(s,b),x=dtLine(si0.T);h+='<div class="note"><b>'+(si0.empty?'Add a length. A step with no length is left out of the output.':'Outcome: '+(x||'add a pace to see the time'))+'</b></div>'+(b.pace==='none'&&!si0.empty?'<div class="note warn">Choose a run pace, or Self Select.</div>':'');
  if(sn>1||t==='STRIDES')h+=rmBtn(i,'Remove Step '+sn);CY='';return h+'</div>'}
 function strEd(s,b,i){CY=' data-bk="'+i+'"';var x=strInfo(s,b),h='<div class="ac" style="margin:6px 0"><span class="fl">Strides</span><div class="g3">'+F('Length',ss('len',STRL,b.len))+F('Repeats (x)',si('reps',b.reps,1))+F('Recovery',ss('rec',STRR,b.rec))+'</div><div class="g2">'+F('Rec. type',ss('rT',['Jog','Walk'],b.rT))+F('Stride pace /km',pcSel(b,'pace','pc',pcOpts('stride',false)))+'</div>';
- h+='<div class="note"><b>'+(s.type==='STRIDES'?'Outcome: '+(dtLine(x.T)||'add a stride pace to see the outcome'):'Not counted in the session net')+'</b></div>';
+ h+='<div class="note"><b>'+(s.type==='STRIDES'?'Outcome: '+(dtLine(x.T)||'add a stride pace to see the outcome'):'Not counted in the session net')+'</b></div>'+(s.type==='STRIDES'&&b.pace==='none'?'<div class="note warn">Choose a stride pace, or Self Select.</div>':'');
  if(s.type!=='STRIDES')h+=rmBtn(i,'Remove strides');CY='';return h+'</div>'}
 function blocksEd(s,race){var h='',sn=0,ns=0,str=0,q=s.type!=='STRIDES';
  s.seq.forEach(function(b){if(b.k==='step')ns++;else str++});
@@ -204,34 +212,63 @@ function actEd(sl,i,a,lk){CX=' data-sl="'+sl+'" data-i="'+i+'"';CY='';DIS=lk?' d
  if(i===1&&!lk)h+='<button class="sm" data-a="rmact:'+sl+'">Remove this activity</button>';
  CX='';CY='';DIS='';return h+'</div>'}
 function setupT(){var race=S.ptype==='Race day',inFrame=window.top!==window;CX='';CY='';DIS='';CXS={sl:'',i:0};
- return'<div class="cd">'+F('Contact','<button data-a="pick">Pick from contacts</button>')+(S.name?'<div class="note">Selected: '+esc(S.name)+'</div>':'')+(inFrame?'<div class="note warn">Contact picker does not work inside a preview frame. Use the hosted page in Chrome, or type the details.</div>':'')+'<div class="g2">'+F('Mobile','<input data-k="phone" value="'+esc(S.phone)+'" type="tel">')+F('Email','<input data-k="email" value="'+esc(S.email)+'" type="email">')+'</div></div>'+
+ return'<div class="cd"><span class="fl">Access code (saved on this phone)</span><input type="password" data-code="1" value="'+esc(S.code||'')+'" autocomplete="off"><div class="note">Needed for the PDF, email and Google Sheet. It is not stored in the page code.</div></div><div class="cd">'+F('Contact','<button data-a="pick">Pick from contacts</button>')+(S.name?'<div class="note">Selected: '+esc(S.name)+'</div>':'')+(inFrame?'<div class="note warn">Contact picker does not work inside a preview frame. Use the hosted page in Chrome, or type the details.</div>':'')+'<div class="g2">'+F('Mobile','<input data-k="phone" value="'+esc(S.phone)+'" type="tel">')+F('Email','<input data-k="email" value="'+esc(S.email)+'" type="email">')+'</div></div>'+
  '<div class="cd"><span class="fl">Plan type</span><div class="g2">'+['Weekly plan','Race day'].map(function(p){return'<button data-a="ptype:'+p+'" class="'+(S.ptype===p?'on':'')+'">'+p+'</button>'}).join('')+'</div>'+
  (race?'':'<div class="g2">'+F('Start date (optional)','<input type="date" data-k="start" value="'+esc(S.start)+'">')+F('Show dates in plan','<div class="g2" style="margin:0">'+[['1','Yes'],['0','No']].map(function(o){return'<button data-a="dates:'+o[0]+'" class="'+((S.showDates?'1':'0')===o[0]?'on':'')+'"'+(S.start?'':' disabled')+'>'+o[1]+'</button>'}).join('')+'</div>')+'</div><div class="note">With a start date, the message and PDF say when the plan starts, for example "Plan starts from Friday 23rd October 2026".</div>')+'</div>'+
- (race?'<div class="cd"><b>Race</b>'+ed(S.race,true)+'</div>':'')+'<button data-a="reset">'+(armed?'Tap again to confirm reset':'Reset everything')+'</button>'}
+ (race?'<div class="cd"><b>Race</b>'+ed(S.race,true)+'</div>':'')+'<div class="cd"><b>Setup check</b><div class="note">Page version: '+PAGE_VERSION+'</div><button data-a="check">Check setup</button><div class="note" style="white-space:pre-line">'+esc(S.chk||'')+'</div></div><button data-a="reset">'+(armed?'Tap again to confirm reset':'Reset everything')+'</button>'}
 function dayEditor(w,d,lk,e){var h='<div class="cd" style="margin:0 0 8px;border-color:var(--ac)"><b>'+esc(lab(S.cur,d.n))+'</b>';
  if(lk)h+='<div class="note warn">'+d.n+' is a copy of '+w.days[d.link].n+' and is locked. Edit '+w.days[d.link].n+' to change it.</div><button class="sm" data-a="unlink">Unlink to edit '+d.n+' separately</button>';
  ['AM','PM'].forEach(function(sl){var s=e[sl];if(!s)return;h+='<div style="margin-top:10px"><span class="fl">'+sl+' session</span>'+s.map(function(a,i){return actEd(sl,i,a,lk)}).join('')+(!lk&&s.length<2?'<button class="sm" data-a="addact:'+sl+'">+ Add another activity to '+sl+'</button>':'')+(!lk&&sl==='PM'?'<button class="sm" data-a="rmpm">Remove PM session</button>':'')+'</div>'});
  if(!lk&&!e.PM)h+='<div style="margin-top:10px"><button class="sm" data-a="addpm">+ Add PM session</button></div>';
  if(!lk)h+='<div class="fl" style="margin-top:12px">Duplicate this day to (linked copies, locked)</div><div class="ch">'+w.days.map(function(x,i){return x===d?'':'<label class="chip"><input type="checkbox" data-d="'+i+'"'+(S.dup.indexOf(i)>-1?' checked':'')+'> '+x.n+'</label>'}).join('')+'</div><button data-a="dup" class="sm">Duplicate</button>';
  return h+'</div>'}
-function weeksT(){var w=S.weeks[S.cur],h='<div class="tabs">';
+function weeksT(){var w=S.weeks[S.cur],mp=missing(),h='<div class="tabs">';
  S.weeks.forEach(function(x,i){h+='<button data-a="wk:'+i+'" class="'+(i===S.cur?'on':'')+'">Week '+(i+1)+'</button>'});if(S.weeks.length<3)h+='<button data-a="addwk">+ Week</button>';h+='</div>';
-  w.days.forEach(function(x,i){var e2=eff(S.cur,i),am=slotT(e2.AM),pm=slotT(e2.PM);h+='<button data-a="sel:'+i+'" class="row'+(i===S.sel?' on':'')+'"><b>'+esc(lab(S.cur,x.n))+'</b>'+(x.link!==null?' &nbsp;copy of '+w.days[x.link].n+' (locked)':'')+'<div class="note" style="margin:0;color:inherit">AM: '+esc(am||'NIL')+(e2.PM?' | PM: '+esc(pm||'NIL'):'')+'</div></button>';if(i===S.sel)h+=dayEditor(w,x,x.link!==null,e2)});
+  w.days.forEach(function(x,i){var e2=eff(S.cur,i),am=slotT(e2.AM),pm=slotT(e2.PM);h+='<button data-a="sel:'+i+'" class="row'+(i===S.sel?' on':'')+'"><b>'+esc(lab(S.cur,x.n))+'</b>'+(x.link!==null?' &nbsp;copy of '+w.days[x.link].n+' (locked)':'')+(mp.some(function(q){return q.wi===S.cur&&q.di===i})?' <span class="warn">run pace missing</span>':'')+'<div class="note" style="margin:0;color:inherit">AM: '+esc(am||'NIL')+(e2.PM?' | PM: '+esc(pm||'NIL'):'')+'</div></button>';if(i===S.sel)h+=dayEditor(w,x,x.link!==null,e2)});
  h+='<div class="cd"><b>Copy and build weeks</b>'+F('When copying, change distances by','<select data-k="prog" data-n="1">'+opt([[0,'No change'],[0.05,'+5%'],[0.1,'+10%']],S.prog)+'</select>')+'<div class="g2"><button data-a="cpn"'+(S.cur>=2?' disabled':'')+'>Copy to Week '+(S.cur+2)+'</button><button data-a="cpa"'+(S.cur>=2?' disabled':'')+'>Copy to all later</button><button data-a="nb"'+(S.weeks.length>=3?' disabled':'')+'>New blank week</button><button data-a="rm"'+(S.weeks.length<=1?' disabled':'')+'>Remove Week '+(S.cur+1)+'</button></div><div class="note">'+esc(S.status)+'</div></div>';
  return h}
 function logRow(ch){var d=new Date(),P=plan();return[['Logged at',d.toDateString()+', '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})],['Client',S.name||'(name)'],['Mobile',S.phone||'-'],['Email',S.email||'-'],['Plan',S.ptype+(P.race?'':', '+S.weeks.length+' week(s)')],['Channel',ch],['Message',msgText(P).replace(/\n/g,' ').slice(0,70)+'...']]}
+function loadPersist(){S.gate=null;S.go=false;try{S.code=localStorage.getItem('rp_code')||'';var sh=localStorage.getItem('rp_sheet');S.sheet=sh?JSON.parse(sh):null}catch(e){S.code=S.code||'';S.sheet=S.sheet||null}}
+function dOf(wi,day){if(!S.start)return null;var p=S.start.split('-'),b=new Date(+p[0],+p[1]-1,+p[2]);return new Date(b.getFullYear(),b.getMonth(),b.getDate()-((b.getDay()+6)%7)+7*wi+DN.indexOf(day))}
+function fD(d){return d.getDate()+' '+MN[d.getMonth()]}
+function tabTitle(){var P=plan(),n=new Date();if(P.race||!S.start)return(P.race?'Race day ':'Plan ')+fD(n)+' '+n.getFullYear();var p=S.start.split('-'),b=new Date(+p[0],+p[1]-1,+p[2]),e=dOf(S.weeks.length-1,'Sun');return fD(b)+(b.getFullYear()!==e.getFullYear()?' '+b.getFullYear():'')+' - '+fD(e)+' '+e.getFullYear()}
+function cln(x,pre){return x?String(x).replace(pre,''):''}
+var SH=['Date','Day','Session','Activity','Warm-up','Main set','Cool-down','Net','Note'];
+function sheetRows(P,tsv){var R=[SH.slice()],j=tsv?' | ':'\n';
+ if(P.race){R.push(['','','Race',P.head,cln(P.wu,'Warm up : '),P.plan.join(j),cln(P.cd,'Cool down : '),P.net||'',[P.note?P.note.replace(/^\* /,''):''].concat(P.lines).filter(Boolean).join(' ')]);P.splits.forEach(function(r){R.push(['','','Race','Split '+r[0],'',r[1]+' (total '+r[2]+')','','',''])});return R}
+ P.forEach(function(w,wi){w.rows.forEach(function(r){var day=DN[r.di],dt=dOf(wi,day),ds=dt?fD(dt):'Week '+(wi+1);
+  if(!r.acts.length)R.push([ds,day,'','NIL','','','','','']);
+  else r.acts.forEach(function(a){var m=/Activity (\d+) of (\d+)/.exec(a.lab||'');R.push([ds,day,a.sl,a.name+(m?' ('+m[1]+' of '+m[2]+')':''),cln(a.wu,'Warm up : '),a.lines.join(j),cln(a.cd,'Cool down : '),a.net||'',a.note?a.note.replace(/^\* /,''):''])})})});return R}
+function toTSV(R){return R.map(function(r){return r.map(function(c){return String(c==null?'':c).replace(/[\t\r\n]+/g,' ').replace(/"/g,"'")}).join('\t')}).join('\n')}
+function plainText(){var t=S.out!==null?S.out:msgText(plan());return t.replace(/```/g,'').replace(/\*([^*\n]+)\*/g,'$1').replace(/_([^_\n]+)_/g,'$1').replace(/^\* /gm,'')}
+function resHTML(){var f=S.found||[];if(!f.length)return'<div class="note">Type to search, or show all.</div><button class="sm" data-a="listall">Show all Sheets</button>';return f.map(function(x,i){return'<button class="row" data-a="pickSheet:'+i+'">'+esc(x.name)+'</button>'}).join('')}
+function sheetCard(){return'<div class="cd"><b>Google Sheet</b><div class="note">Tab title: <b>'+esc(tabTitle())+'</b></div><div class="g2"><button data-a="copysheet">Copy for Google Sheets</button><button data-a="copyplain">Copy plain text</button></div>'+
+ '<span class="fl" style="margin-top:10px">Add to a client Sheet in your TRAINING PLANS folder</span>'+
+ (S.sheet?'<div class="note">Selected: <b>'+esc(S.sheet.name)+'</b></div><button class="sm" data-a="changeSheet">Change Sheet</button>':'<input id="shq" placeholder="Search client Sheets" autocomplete="off"><div id="shres">'+resHTML()+'</div>')+
+ '<label class="chip" style="display:inline-block;margin:8px 0"><input type="checkbox" data-k="notify"'+(S.notify?' checked':'')+'> Email the client a link to the updated plan</label><button data-a="addsheet" class="go">Add to Google Sheet</button></div>'}
+function missing(){var m=[];
+ function chk(s,lab,wi,di){if(s.t!=='RUN')return;var k=0;
+  s.seq.forEach(function(b){if(b.k==='step'){k++;if(stepInfo(s,b).empty)return;if(b.pace==='none')m.push({label:lab+' Step '+k+' run pace',wi:wi,di:di})}
+   else if(s.type==='STRIDES'&&b.pace==='none')m.push({label:lab+' stride pace',wi:wi,di:di})})}
+ if(S.ptype==='Race day')chk(S.race,'Race:',null,null);
+ else S.weeks.forEach(function(w,wi){w.days.forEach(function(d,di){if(d.link!==null)return;['AM','PM'].forEach(function(sl){(d[sl]||[]).forEach(function(a,i){chk(a,lab(wi,d.n)+' '+sl+(d[sl].length>1?' Activity '+(i+1):'')+':',wi,di)})})})});
+ return m}
+function gateHTML(){if(!S.gate)return'';return'<div class="ov"><div class="gs"><b>Run pace not selected</b><div class="note" style="margin:6px 0 10px">Choose a pace, or Self Select, for:</div>'+S.gate.list.slice(0,8).map(function(q){return'<div class="note">'+esc(q.label)+'</div>'}).join('')+(S.gate.list.length>8?'<div class="note">and '+(S.gate.list.length-8)+' more</div>':'')+'<div class="g2" style="margin-top:12px"><button class="go" data-a="gatefix">Go back and fix</button><button data-a="gatego">Continue anyway</button></div></div></div>'}
+function banner(){var m=missing();if(!m.length)return'';return'<div class="cd" style="border-color:var(--wn)"><b class="warn">Run pace not selected</b><div class="note">'+m.slice(0,6).map(function(q){return esc(q.label)}).join('<br>')+(m.length>6?'<br>and '+(m.length-6)+' more':'')+'</div><div class="note">Choose a pace or Self Select before sending. You will be asked again if you try to send.</div></div>'}
 function outT(){var P=plan(),t=S.out!==null?S.out:msgText(P);
- return'<div class="cd"><span class="fl">Message (tap to edit)</span><textarea data-out="1">'+esc(t)+'</textarea>'+(S.out!==null?'<button data-a="regen" class="sm">Regenerate (discard edits)</button>':'')+'<div class="bub" id="bub">'+bub(t)+'</div><div class="g2"><button data-a="copy">Copy</button><button data-a="wa" class="go">Open WhatsApp</button></div></div>'+
- '<div class="cd"><span class="fl">PDF header line</span><input data-k="hdr" value="'+esc(S.hdr)+'"><div class="pdf">'+pdfH(P)+'</div><button data-a="pdf">Download PDF</button></div>'+
+ return banner()+'<div class="cd"><span class="fl">Message (tap to edit)</span><textarea data-out="1">'+esc(t)+'</textarea>'+(S.out!==null?'<button data-a="regen" class="sm">Regenerate (discard edits)</button>':'')+'<div class="bub" id="bub">'+bub(t)+'</div><div class="g2"><button data-a="copy">Copy</button><button data-a="wa" class="go">Open WhatsApp</button></div></div>'+
+ sheetCard()+'<div class="cd"><span class="fl">PDF header line</span><input data-k="hdr" value="'+esc(S.hdr)+'"><div class="pdf">'+pdfH(P)+'</div><button data-a="pdf">Download PDF</button></div>'+
  '<div class="cd"><b>Email the PDF</b>'+F('To','<input data-k="email" value="'+esc(S.email)+'" type="email">')+F('Subject','<input data-k="subj" value="'+esc(S.subj)+'">')+F('Message (optional)','<textarea data-k="body" style="min-height:70px" placeholder="Default: Hi, please find your training plan attached.">'+esc(S.body||'')+'</textarea>')+'<label class="chip" style="display:inline-block;margin:8px 0"><input type="checkbox" data-k="cc"'+(S.cc?' checked':'')+'> Copy me</label><button data-a="mail" class="go">Send email with PDF</button></div>'+
  '<div class="note">'+esc(S.status)+'</div><div class="cd"><b>Row added to your Google Sheet</b><div class="lg" style="margin-top:6px">'+logRow('WhatsApp, PDF or email').map(function(r){return'<span>'+r[0]+'</span><span>'+esc(r[1])+'</span>'}).join('')+'</div></div>'}
 function pdfDoc(P){return'<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:11px;color:#111}table{border-collapse:collapse;width:100%;margin:4px 0 12px}td,th{border:1px solid #999;padding:4px;text-align:left;vertical-align:top}th{background:#eee}</style></head><body>'+pdfH(P)+'</body></html>'}
-function api(extra){if(ENDPOINT.indexOf('PASTE_')===0)return Promise.reject(new Error('endpoint not set: add your Apps Script URL at the top of the code'));
- var P=plan();return fetch(ENDPOINT,{method:'POST',body:JSON.stringify(Object.assign({token:TOKEN,html:pdfDoc(P),name:S.name,phone:S.phone,email:S.email,plan:S.ptype+(P.race?'':', '+S.weeks.length+' week(s)'),message:(S.out!==null?S.out:msgText(P))},extra))}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'failed');return j})}
+function api(extra,light){if(!S.code)return Promise.reject(new Error('enter your access code on the Setup tab'));
+ if(ENDPOINT.indexOf('PASTE_')===0)return Promise.reject(new Error('endpoint not set: add your Apps Script URL at the top of the code'));
+ var body;if(light)body=Object.assign({token:S.code},extra);else{var P=plan();body=Object.assign({token:S.code,html:pdfDoc(P),name:S.name,phone:S.phone,email:S.email,plan:S.ptype+(P.race?'':', '+S.weeks.length+' week(s)'),message:(S.out!==null?S.out:msgText(P))},extra)}
+ return fetch(ENDPOINT,{method:'POST',body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error==='wrong access code'?'wrong access code. Check it on the Setup tab':(j.error||'failed'));return j})}
 function dl(b64,name){var bin=atob(b64),u=new Uint8Array(bin.length),i;for(i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 function render(){S.sel=Math.min(S.sel,6);var race=S.ptype==='Race day';if(race&&S.tab==='w')S.tab='s';
  var h='<div class="tabs">'+[['s','Setup'],['w','Planning'],['o','Output']].map(function(t){return'<button data-a="tab:'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'"'+(t[0]==='w'&&race?' disabled':'')+'>'+t[1]+'</button>'}).join('')+'</div>';
- $('app').innerHTML=h+(S.tab==='s'?setupT():S.tab==='w'?weeksT():outT());try{localStorage.setItem('rp7',JSON.stringify(S))}catch(e){}}
+ $('app').innerHTML=h+(S.tab==='s'?setupT():S.tab==='w'?weeksT():outT())+gateHTML();try{localStorage.setItem('rp7',JSON.stringify(S))}catch(e){}}
 function cl(o){return JSON.parse(JSON.stringify(o))}
 function copyW(w,f){var c=cl(w);if(f!==1)c.days.forEach(function(d){['AM','PM'].forEach(function(sl){(d[sl]||[]).forEach(function(a){
  if(a.seq)a.seq.forEach(function(b){if(b.k!=='step')return;if(a.type==='RUN-WALK')b.reps=Math.max(1,Math.round(b.reps*f));else if(a.type!=='INTERVAL RUN'&&(+b.reps||1)<2&&b.unit!=='sec'){var u=b.unit==='m'?50:0.5;b.len=Math.round(b.len*f/u)*u}});
@@ -240,9 +277,12 @@ function copyW(w,f){var c=cl(w);if(f!==1)c.days.forEach(function(d){['AM','PM'].
 function dayS(){return S.weeks[S.cur].days[S.sel]}
 function actOf(sl,i){return sl?dayS()[sl][+i]:S.race}
 document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el.type==='checkbox'?el.checked:(d.n?+el.value:el.value);
+ if(d.code!==undefined){S.code=el.value;try{localStorage.setItem('rp_code',el.value)}catch(x){}render();return}
  if(d.lab!==undefined){dayS()[d.sl][+d.i]=mkA(el.value);render();return}
  if(d.k!==undefined)S[d.k]=v;
  else if(d.d!==undefined){var i=+d.d,j=S.dup.indexOf(i);if(j>-1)S.dup.splice(j,1);else S.dup.push(i);return}
+ else if(d.pre!==undefined){var s3=d.sl?dayS()[d.sl][+d.i]:S.race,b3=s3.seq[+d.bk],pp=parsePre(el.value);
+  if(pp){if(s3.type==='RUN-WALK'){b3.seg='Distance';b3.run=pp.len;b3.walk=pp.rV;if(!(+b3.reps>0))b3.reps=6}else{b3.len=pp.len;b3.unit=pp.unit;b3.rV=pp.rV;b3.rU=pp.rU;b3.rT=pp.rT;b3.rp=pp.rT==='Walk'?'10-10':'none';if(!(+b3.reps>1))b3.reps=5}s3.ovr=null}}
  else if(d.s!==undefined){var s=d.sl?dayS()[d.sl][+d.i]:S.race,tg=s;
   if(d.bk!==undefined)tg=s.seq[+d.bk];
   if(d.s==='unit'&&tg===s&&s.t==='WALK'){var t=s.len;s.len=s.oth;s.oth=t}
@@ -251,9 +291,16 @@ document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el
   if(d.s==='type'&&tg===s&&s.seq){s.seq=[mkStep(v)];if(v==='STRIDES')s.seq.push(mkStr())}
   tg[d.s]=v;if(d.s!=='ovr')s.ovr=null}
  render()});
-document.addEventListener('input',function(e){if(e.target.dataset.out){S.out=e.target.value;$('bub').innerHTML=bub(S.out)}});
-document.addEventListener('click',async function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a.split(':'),k=a[0],w=S.weeks[S.cur],j;S.status='';
- if(k==='tab')S.tab=a[1];else if(k==='ptype')S.ptype=a[1];else if(k==='dates')S.showDates=a[1]==='1';
+document.addEventListener('input',function(e){if(e.target.dataset.out){S.out=e.target.value;$('bub').innerHTML=bub(S.out)}
+ if(e.target.id==='shq'){clearTimeout(window._sq);var q=e.target.value;window._sq=setTimeout(function(){api({action:'listSheets',q:q},true).then(function(j){S.found=j.sheets||[];$('shres').innerHTML=resHTML()}).catch(function(x){$('shres').innerHTML='<div class="note warn">'+esc(x.message)+'</div>'})},400)}});
+document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b)return;act(b.dataset.a)});
+async function act(raw){var a=raw.split(':'),k=a[0],w=S.weeks[S.cur],j;
+ if(['copy','wa','pdf','mail','copysheet','copyplain','addsheet'].indexOf(k)>-1&&!S.go){var ms=missing();if(ms.length){S.gate={a:raw,list:ms};render();return}}
+ S.go=false;S.status='';
+ if(k==='gatefix'){var g=S.gate.list[0];S.gate=null;S.tab=g.wi==null?'s':'w';if(g.wi!=null){S.cur=g.wi;S.sel=g.di}}
+ else if(k==='gatego'){var pend=S.gate.a;S.gate=null;S.go=true;await act(pend);return}
+ else if(k==='check'){S.chk='Checking...';api({action:'ping'},true).then(function(j){var f=j.folderOk?'Folder: '+j.folder+' ('+j.sheets+' Sheets inside)':'Folder: NOT FOUND, check FOLDER_ID in Script properties';S.chk='Page version: '+PAGE_VERSION+'\nScript version: '+j.version+(j.version!==PAGE_VERSION?'  (differs from the page: update the older one)':'  (matches)')+'\nAccess code: OK\n'+f+'\nEmails left today: '+j.mailQuota;render()}).catch(function(x){S.chk='Page version: '+PAGE_VERSION+'\nCould not complete the check: '+x.message;render()})}
+ else if(k==='tab')S.tab=a[1];else if(k==='ptype')S.ptype=a[1];else if(k==='dates')S.showDates=a[1]==='1';
  else if(k==='wk'){S.cur=+a[1];S.sel=0}
  else if(k==='sel')S.sel=(S.sel===+a[1])?-1:+a[1];
  else if(k==='addact')dayS()[a[1]].push(mkA('NIL'));
@@ -273,12 +320,18 @@ document.addEventListener('click',async function(e){var b=e.target.closest('[dat
  else if(k==='nb'){S.weeks.push(newWeek());S.cur=S.weeks.length-1;S.sel=0}
  else if(k==='rm'){S.weeks.splice(S.cur,1);S.cur=Math.max(0,S.cur-1);S.sel=0}
  else if(k==='regen')S.out=null;
+ else if(k==='copysheet'){try{await navigator.clipboard.writeText(toTSV(sheetRows(plan(),true)));S.status='Copied. Paste into a Sheet and name the tab: '+tabTitle()}catch(x){S.status='Copy not available here.'}}
+ else if(k==='copyplain'){try{await navigator.clipboard.writeText(plainText());S.status='Plain text copied.'}catch(x){S.status='Copy not available here.'}}
+ else if(k==='listall'){S.status='Loading Sheets...';api({action:'listSheets',q:''},true).then(function(j){S.found=j.sheets||[];S.status=S.found.length?'':'No Sheets found in the folder.';render()}).catch(function(x){S.status='Could not list Sheets: '+x.message;render()})}
+ else if(k==='pickSheet'){S.sheet=S.found[+a[1]];try{localStorage.setItem('rp_sheet',JSON.stringify(S.sheet))}catch(x){}}
+ else if(k==='changeSheet'){S.sheet=null;S.found=[];try{localStorage.removeItem('rp_sheet')}catch(x){}}
+ else if(k==='addsheet'){if(!S.sheet)S.status='Choose a Sheet first.';else if(S.notify&&!S.email)S.status='Add the client email address on the Setup tab, or untick the email box.';else{S.status='Adding the tab...';api({action:'addTab',channel:'Google Sheet',sheetId:S.sheet.id,title:tabTitle(),rows:sheetRows(plan(),false),notify:!!S.notify,to:S.email,subj:'Your training plan is updated'}).then(function(j){S.status='Added to "'+j.name+'" as tab "'+j.tab+'".'+(j.mailed?' Email sent to '+S.email+'.':'');render()}).catch(function(x){S.status='Sheet failed: '+x.message;render()})}}
  else if(k==='copy'){try{await navigator.clipboard.writeText(S.out!==null?S.out:msgText(plan()));S.status='Copied.'}catch(x){S.status='Copy not available here.'}}
  else if(k==='wa'){var n=(S.phone||'').replace(/\D/g,'');if(n.length===10)n='91'+n;if(n.length<8){S.status='Add a mobile number first.'}else{window.open('https://wa.me/'+n+'?text='+encodeURIComponent(S.out!==null?S.out:msgText(plan())),'_blank');S.status='WhatsApp opened. Logging...';api({action:'log',channel:'WhatsApp'}).then(function(){S.status='WhatsApp opened and logged to your Sheet.';render()}).catch(function(x){S.status='WhatsApp opened. Not logged: '+x.message;render()})}}
  else if(k==='pdf'){S.status='Creating PDF...';api({action:'pdf',channel:'PDF'}).then(function(j){dl(j.b64,j.filename);S.status='PDF downloaded and logged.';render()}).catch(function(x){S.status='PDF failed: '+x.message;render()})}
  else if(k==='mail'){if(!S.email)S.status='Add an email address first.';else{S.status='Sending email...';api({action:'email',channel:'Email',to:S.email,subj:S.subj,cc:S.cc,body:S.body}).then(function(){S.status='Email sent to '+S.email+(S.cc?' (copy to you)':'')+' and logged.';render()}).catch(function(x){S.status='Email failed: '+x.message;render()})}}
  else if(k==='pick'){try{var r=await navigator.contacts.select(['name','tel','email'],{multiple:false});if(r.length){var c4=r[0];S.name=(c4.name&&c4.name[0])||S.name;S.phone=((c4.tel&&c4.tel[0])||'').replace(/[^\d+]/g,'');S.email=(c4.email&&c4.email[0])||S.email}}catch(x){S.status='Contact picker needs Chrome on Android, on the hosted page (not inside a preview frame).'}}
- else if(k==='reset'){if(!armed){armed=true;setTimeout(function(){armed=false;render()},3000)}else{armed=false;try{localStorage.removeItem('rp7')}catch(x){}fresh()}}
- render();if(k==='sel'){var rr0=document.querySelector('.row.on');if(rr0)rr0.scrollIntoView({block:'start'})}});
+ else if(k==='reset'){if(!armed){armed=true;setTimeout(function(){armed=false;render()},3000)}else{armed=false;try{localStorage.removeItem('rp7')}catch(x){}fresh();loadPersist()}}
+ render();if(k==='sel'){var rr0=document.querySelector('.row.on');if(rr0)rr0.scrollIntoView({block:'start'})}}
 render();
 </script></body></html>
