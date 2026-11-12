@@ -7,6 +7,11 @@
 .ab{display:inline-block;background:#fff;color:#2c2f32;border-radius:8px;padding:1px 8px;font-weight:600;font-size:13px;margin-left:6px}
 .acc{display:flex;justify-content:space-between;align-items:center;text-align:left;font-weight:600;background:transparent;border:0;padding:2px 0}
 #toast{position:fixed;left:0;right:0;top:38%;display:flex;justify-content:center;pointer-events:none;z-index:40}.tb{pointer-events:auto;background:#fff;color:#2c2f32;border-radius:14px;padding:14px 18px;max-width:86%;box-shadow:0 8px 30px rgba(0,0,0,.55);font-weight:600;text-align:center}.tb.err{background:#ffb4ab}.tb.wait{background:#e6e8ea}
+.sub{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);margin:8px 0 2px}
+.sess{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:8px}
+.sum{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;font-weight:500;padding:8px 10px;margin:0}
+.sum small{display:block;color:var(--mu);font-weight:400;margin-top:2px}
+.hd2{display:flex;align-items:center;gap:8px;margin:0 0 6px}.hd2 b{min-width:38px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;z-index:20}.gs{background:var(--cd);color:var(--tx);width:100%;max-width:540px;border-radius:16px 16px 0 0;padding:16px;border-top:3px solid var(--wn)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
 main{max-width:540px;margin:0 auto;padding:12px 12px 40px}
@@ -28,7 +33,7 @@ button{font-weight:600;cursor:pointer}button:disabled,input:disabled,select:disa
 <script>
 var $=function(i){return document.getElementById(i)};
 // ---- SETTINGS: paste these after deploying the Apps Script ----
-var PAGE_VERSION="v17";
+var PAGE_VERSION="v19";
 var ENDPOINT="https://script.google.com/macros/s/AKfycbyuL1XanKshcx7EqJu7HPHCsRZhMR_yV2S9x4-PP4y1I4VhUVVZ2oE7rbAHmSAHaoeQDA/exec";
 var DN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 var TYPES=['Easy','Recovery','Interval','Tempo','Long Run','Run'],LEN={Easy:5,Recovery:3,Interval:5,Tempo:5,'Long Run':10,Run:5};
@@ -41,13 +46,14 @@ function km(x){return String(+x.toFixed(2))}
 function fR(r){return r.lo===r.hi?mm(r.lo):mm(r.lo)+'-'+mm(r.hi)}
 function parseP(s){s=(s||'').replace(/[\u2013\u2014]/g,'-').trim();if(!s)return null;var a=s.split('-'),lo=pace(a[0]),hi=a.length>1?pace(a[1]):lo;if(!lo||!hi)return null;if(lo>hi){var t=lo;lo=hi;hi=t}return{lo:lo,hi:hi}}
 function prng(v,c){if(v==='auto')return null;if(v==='custom')return parseP(c);var a=String(v).split('-');return{lo:+a[0],hi:+a[1]}}
-function mkS(mode,type){var len=type?LEN[type]:5;return{t:'',mode:mode,type:type,unit:'km',len:len,oth:Math.round(len*7.5),pace:'auto',pc:'',seg:'Distance',run:900,walk:100,reps:6,wp:'10-10',wc:'',wu:mode!=='Walk',wuV:10,wuT:'Jog',cd:mode!=='Walk',cdV:5,cdT:'Walk',iN:6,iV:400,iU:'m',iP:'',rV:200,rU:'m',rT:'Jog',tV:20,tU:'min',tP:'',ovr:null,style:'Even'}}
+function mkS(mode,type){var len=type?LEN[type]:5;return{t:'',mode:mode,type:type,unit:'km',len:len,oth:Math.round(len*7.5),pace:'auto',pc:'',seg:'Distance',run:900,walk:100,reps:6,wp:'10-10',wc:'',wu:mode!=='Walk',wuV:10,wuT:'Jog',wuP:'7-7',wuPc:'',cd:mode!=='Walk',cdV:5,cdT:'Walk',cdP:'11-13',cdPc:'',iN:6,iV:400,iU:'m',iP:'',rV:200,rU:'m',rT:'Jog',tV:20,tU:'min',tP:'',ovr:null,style:'Even'}}
 var RT=['RUN','RECOVERY RUN','RUN-WALK','INTERVAL RUN','TEMPO RUN','STRIDES'],NAME={'RUN':'Run','RECOVERY RUN':'Recovery Run','RUN-WALK':'Run-Walk','INTERVAL RUN':'Interval Run','TEMPO RUN':'Tempo Run','STRIDES':'Strides'};
-function mkStep(t){var b;if(t==='RUN-WALK')b={seg:'Distance',run:900,walk:100,reps:6,pace:'none',pc:'',wp:'10-10',wc:''};
- else if(t==='INTERVAL RUN')b={reps:6,len:400,unit:'m',pace:'none',pc:'',rV:200,rU:'m',rT:'Jog',rp:'none',rpc:''};
- else if(t==='TEMPO RUN')b={reps:1,len:20,unit:'min',pace:'none',pc:'',rV:2,rU:'min',rT:'Jog',rp:'none',rpc:''};
- else b={len:5,unit:'km',pace:'none',pc:''};b.k='step';return b}
-function mkStr(){return{k:'str',len:'100|m',reps:6,rec:'eq',rT:'Walk',pace:'none',pc:''}}
+function mkStep(t){var b;
+ if(t==='RUN-WALK')b={seg:'Distance',run:900,walk:100,reps:6,pace:'none',pc:'',wp:'10-10',wc:'',src:'preset',pre:''};
+ else if(t==='INTERVAL RUN')b={meas:'D',reps:6,len:400,unit:'m',pace:'none',pc:'',rV:200,rU:'m',rT:'Jog',rp:'auto',rpc:'',src:'preset',pre:''};
+ else if(t==='TEMPO RUN')b={meas:'T',reps:1,len:20,unit:'min',pace:'none',pc:'',rV:3,rU:'min',rT:'Jog',rp:'auto',rpc:'',src:'preset',pre:''};
+ else b={len:5,unit:'km',pace:'none',pc:''};b.k='step';b.open=true;return b}
+function mkStr(){return{k:'str',len:'100|m',reps:6,rec:'eq',rT:'Walk',pace:'none',pc:'',open:true}}
 function mkA(t){var s;if(t==='RUN'){s=mkS('Run','');s.type='RUN';s.seq=[mkStep('RUN')]}else if(t==='WALK')s=mkS('Walk','');
  else return{SW:{t:'SW',focus:'FULL BODY'},RIDE:{t:'RIDE',type:'Easy',len:20,unit:'km'},SWIM:{t:'SWIM',len:1000,unit:'m'},NIL:{t:'NIL'}}[t];s.t=t;return s}
 function mkRace(){var r=mkA('RUN');r.len=10;r.oth=75;r.style='Even';return r}
@@ -85,15 +91,22 @@ function rwA(s){var wr=prng(s.wp,s.wc)||{lo:10,hi:10},rr=prng(s.pace,s.pc),N=Mat
  o.ok=!rr||rr.hi<wr.lo;return o}
 function rwNet(s,o){if(s.seg==='Distance')return o.rr?km(o.D)+' km in '+rngT(o.tl,o.th):km(o.D)+' km';return o.rr?hms(o.T)+', '+rngD(o.dl,o.dh)+' km':hms(o.T)}
 function rwAT(s,o){var dm=s.seg==='Distance';return 'Run '+s.run+(dm?' m':' min')+(o.rr?' at '+fR(o.rr)+'/km':'')+' / Walk '+s.walk+(dm?' m':' sec')+(o.rr?' at '+fR(o.wr)+'/km':'')+' x '+o.N+' (net '+rwNet(s,o)+')'}
-function uL(u){return u==='m'?'metres':u}
+function uL(u){return u==='m'?'mtr':u}
 function pr(p,c,s){if(!p||p==='none'||p==='self')return null;if(p==='auto')return(s&&s===S.race&&s.autoRp)?{lo:s.autoRp,hi:s.autoRp}:null;if(p==='custom')return parseP(c);var a=String(p).split('-');return{lo:+a[0],hi:+a[1]}}
 function pT(p,c,s){if(p==='self')return' at self select pace';var r=pr(p,c,s);return r?' at '+fR(r)+'/km':''}
 function segTD(len,unit,r){var o={};if(unit==='m'||unit==='km'){var D=unit==='m'?len/1000:len;o.Dl=o.Dh=D;if(r){o.Tl=D*r.lo;o.Th=D*r.hi}}else{var T=unit==='sec'?len/60:len;o.Tl=o.Th=T;if(r){o.Dl=T/r.hi;o.Dh=T/r.lo}}return o}
+function recEff(s,b){var t=s.type,rT=t==='TEMPO RUN'?'Jog':b.rT;
+ if(b.rp==='auto'){if(rT==='Walk')return{rT:'Walk',r:{lo:10,hi:12}};var w=pr(b.pace,b.pc,s);if(!w)return{rT:'Jog',r:null};
+  var off=t==='TEMPO RUN'?[2.5,3]:[3,3],r={lo:w.lo+off[0],hi:w.hi+off[1]};
+  if(t!=='TEMPO RUN'&&(r.lo+r.hi)/2>9)return{rT:'Walk',r:{lo:10,hi:12},conv:true};return{rT:'Jog',r:r}}
+ return{rT:rT,r:pr(b.rp,b.rpc,s)}}
+function recTxt(b,e){if(b.rp==='self')return' at self select pace';return e.r?' at '+fR(e.r)+'/km':''}
 function stepInfo(s,b){var t=s.type,n,segs,line;if(!(t==='RUN-WALK'?(+b.run>0&&+b.reps>0):+b.len>0))return{line:'',T:{Dl:0,Dh:0,Tl:0,Th:0,d:1,t:1},empty:true};
  if(t==='RUN-WALK'){var dm=b.seg==='Distance';n=Math.max(1,Math.round(+b.reps||1));segs=[[b.run,dm?'m':'min',pr(b.pace,b.pc,s)],[b.walk,dm?'m':'sec',pr(b.wp,b.wc,s)]];
-  line=n+' x (Run '+b.run+(dm?' metres':' min')+pT(b.pace,b.pc,s)+' / Walk '+b.walk+(dm?' metres':' sec')+pT(b.wp,b.wc,s)+')'}
- else if(t==='INTERVAL RUN'||t==='TEMPO RUN'){n=Math.max(1,Math.round(+b.reps||1));segs=[[b.len,b.unit,pr(b.pace,b.pc,s)]];if(n>1)segs.push([b.rV,b.rU,pr(b.rp,b.rpc,s)||{lo:b.rT==='Walk'?11:8,hi:b.rT==='Walk'?11:8}]);
-  line=(n>1?n+' x ':(t==='TEMPO RUN'?'Tempo ':''))+b.len+' '+uL(b.unit)+pT(b.pace,b.pc,s)+(n>1?', rec '+b.rV+' '+uL(b.rU)+' '+String(b.rT).toLowerCase()+pT(b.rp,b.rpc,s):'')}
+  line=n+' x (Run '+b.run+(dm?' mtr':' min')+pT(b.pace,b.pc,s)+' / Walk '+b.walk+(dm?' mtr':' sec')+pT(b.wp,b.wc,s)+')'}
+ else if(t==='INTERVAL RUN'||t==='TEMPO RUN'){n=Math.max(1,Math.round(+b.reps||1));var e=recEff(s,b);segs=[[b.len,b.unit,pr(b.pace,b.pc,s)]];
+  if(n>1)segs.push([b.rV,b.rU,e.r||{lo:e.rT==='Walk'?11:8,hi:e.rT==='Walk'?11:8}]);
+  line=(n>1?n+' x ':(t==='TEMPO RUN'?'Tempo ':''))+b.len+' '+uL(b.unit)+pT(b.pace,b.pc,s)+(n>1?', rec '+b.rV+' '+uL(b.rU)+' '+e.rT.toLowerCase()+recTxt(b,e):'')}
  else{n=1;segs=[[b.len,b.unit,pr(b.pace,b.pc,s)]];line=b.len+' '+uL(b.unit)+pT(b.pace,b.pc,s)}
  var T={Dl:0,Dh:0,Tl:0,Th:0,d:1,t:1};
  segs.forEach(function(g){var o=segTD(+g[0]||0,g[1],g[2]);if(o.Dl==null)T.d=0;else{T.Dl+=n*o.Dl;T.Dh+=n*o.Dh}if(o.Tl==null)T.t=0;else{T.Tl+=n*o.Tl;T.Th+=n*o.Th}});
@@ -103,9 +116,11 @@ function strInfo(s,b){var q=String(b.len).split('|'),v=+q[0],u=q[1],r=pr(b.pace,
  if(w.Dl==null)T.d=0;else{T.Dl+=n*w.Dl;T.Dh+=n*w.Dh}if(w.Tl==null)T.t=0;else{T.Tl+=n*w.Tl;T.Th+=n*w.Th}
  if(rd==null){T.d=0;T.t=0}else{if(T.d){T.Dl+=n*rd;T.Dh+=n*rd}if(T.t){T.Tl+=n*rt;T.Th+=n*rt}}
  return{line:'Strides: '+n+' x '+v+' '+uL(u)+pT(b.pace,b.pc,s)+', rec '+(b.rec==='eq'?'equal distance':b.rec==='dbl'?'double distance':String(b.rec).split('|')[0]+' sec')+' '+String(b.rT).toLowerCase(),T:T}}
+function wcRange(s,k){var tp=s[k+'T']||(k==='wu'?'Jog':'Walk');return pr(s[k+'P']||(tp==='Walk'?'11-13':'7-7'),s[k+'Pc'],null)}
+function wcText(s,k,pre){var tp=s[k+'T']||(k==='wu'?'Jog':'Walk'),r=wcRange(s,k);return pre+s[k+'V']+' min '+tp.toLowerCase()+(r?' at '+fR(r)+'/km':'')}
 function totals(s,wc){var T={Dl:0,Dh:0,Tl:0,Th:0,d:1,t:1};
  function add(x){if(!x.d)T.d=0;else{T.Dl+=x.Dl;T.Dh+=x.Dh}if(!x.t)T.t=0;else{T.Tl+=x.Tl;T.Th+=x.Th}}
- if(wc){if(s.wu){var v=+s.wuV||0,d=v/(s.wuT==='Walk'?11:8);add({Dl:d,Dh:d,Tl:v,Th:v,d:1,t:1})}if(s.cd){var v2=+s.cdV||0,d2=v2/(s.cdT==='Jog'?8:11);add({Dl:d2,Dh:d2,Tl:v2,Th:v2,d:1,t:1})}}
+ if(wc){['wu','cd'].forEach(function(k){if(s[k]){var tp=s[k+'T']||(k==='wu'?'Jog':'Walk'),r=wcRange(s,k)||{lo:tp==='Walk'?12:7,hi:tp==='Walk'?12:7},o=segTD(+s[k+'V']||0,'min',r);add({Dl:o.Dl,Dh:o.Dh,Tl:o.Tl,Th:o.Th,d:1,t:1})}})}
  s.seq.forEach(function(b){if(b.k==='step')add(stepInfo(s,b).T);else if(s.type==='STRIDES')add(strInfo(s,b).T)});return T}
 function dtLine(T){var x='';if(T.d)x=(Math.abs(T.Dl-T.Dh)<1e-9?km(T.Dl):km(T.Dl)+'-'+km(T.Dh))+' km';if(T.t)x+=(x?' in ':'')+(Math.abs(T.Tl-T.Th)<1e-9?hms(T.Tl):hms(T.Tl)+'-'+hms(T.Th));return x}
 function netLine(T){var x=dtLine(T);if(T.d&&T.t){var lo=T.Tl/T.Dh,hi=T.Th/T.Dl;x+=', avg pace '+(Math.abs(lo-hi)<1e-6?mm(lo):mm(lo)+'-'+mm(hi))+'/km'}return x}
@@ -120,7 +135,7 @@ function parts(s){var h=s.mode==='Walk'?'Walk':(NAME[s.type]||'Run'),lines=[],ne
  else{s.autoRp=(s===S.race)?solveAuto(s):null;var ns=0,k=0,str=false;s.seq.forEach(function(b){if(b.k==='step'){if(!stepInfo(s,b).empty)ns++}else str=true});
   s.seq.forEach(function(b){if(b.k==='step'){var x0=stepInfo(s,b);if(x0.empty)return;k++;lines.push((ns>1?'Step '+k+': ':'')+x0.line)}else lines.push(strInfo(s,b).line)});
   net=netLine(totals(s,s!==S.race));if(str&&s.type!=='STRIDES')note='* Strides not included in net distance or time'}
- return{h:h,lines:lines,d:lines.join(' | '),net:net,note:note,wu:s.wu&&s.mode!=='Walk'?'Warm up : '+s.wuV+' min '+(s.wuT||'Jog').toLowerCase():'',cd:s.cd&&s.mode!=='Walk'?'Cool down : '+s.cdV+' min '+(s.cdT||'Walk').toLowerCase():''}}
+ return{h:h,lines:lines,d:lines.join(' | '),net:net,note:note,wu:s.wu&&s.mode!=='Walk'?wcText(s,'wu','Warm up : '):'',cd:s.cd&&s.mode!=='Walk'?wcText(s,'cd','Cool down : '):''}}
 function ap(a){var t=a.t;if(t==='RUN'||t==='WALK')return parts(a);
  if(t==='SW')return{h:'SW',lines:[a.focus],d:a.focus,wu:'',cd:'',net:'',note:''};
  var x=a.len+' '+uL(a.unit);if(t==='RIDE')return{h:'Ride, '+a.type,lines:[x],d:x,wu:'',cd:'',net:'',note:''};return{h:'Swim',lines:[x],d:x,wu:'',cd:'',net:'',note:''}}
@@ -155,42 +170,72 @@ var CY='';
 function si(k,v,n,ex){return'<input data-s="'+k+'"'+CX+CY+DIS+(n?' data-n="1" type="number" step="any"':'')+' value="'+esc(v)+'" '+(ex||'')+'>'}
 function ss(k,arr,v,n){return'<select data-s="'+k+'"'+CX+CY+DIS+(n?' data-n="1"':'')+'>'+opt(arr,v)+'</select>'}
 var WP=[['10-10','10:00'],['9.5-11','9:30-11:00'],['10-12','10:00-12:00'],['11-13','11:00-13:00'],['custom','Custom']];
-var UN=[['km','km'],['m','metres'],['min','min'],['sec','sec']];
-var STRL=[['50|m','50 metres'],['80|m','80 metres'],['100|m','100 metres'],['120|m','120 metres'],['150|m','150 metres'],['20|sec','20 sec'],['30|sec','30 sec'],['45|sec','45 sec'],['60|sec','60 sec'],['75|sec','75 sec'],['90|sec','90 sec']];
+var UN=[['km','km'],['m','mtr'],['min','min'],['sec','sec']];
+var STRL=[['50|m','50 mtr'],['80|m','80 mtr'],['100|m','100 mtr'],['120|m','120 mtr'],['150|m','150 mtr'],['20|sec','20 sec'],['30|sec','30 sec'],['45|sec','45 sec'],['60|sec','60 sec'],['75|sec','75 sec'],['90|sec','90 sec']];
 var STRR=[['eq','Equal distance'],['dbl','Double distance'],['100|sec','100 sec'],['120|sec','120 sec'],['150|sec','150 sec']];
+var JP=[['6-6','6:00'],['6.5-6.5','6:30'],['7-7','7:00'],['7.5-7.5','7:30'],['8-8','8:00'],['8.5-8.5','8:30'],['9-9','9:00'],['custom','Custom']];
 function pcOpts(kind,race){var R=[['none','No pace'],['self','Self Select']],x,lo=kind==='stride'?3:4,hi=kind==='stride'?6:8;if(race&&kind==='work')R.push(['auto','Auto (from goal time)']);for(x=lo;x<hi;x+=0.5)R.push([x+'-'+(x+0.5),mm(x)+'-'+mm(x+0.5)]);R.push(['custom','Custom']);return R}
-function segOpts2(dm){var rl=dm?[400,800,900,1000,1200,1500,1800,2400,3000,3500,4000]:[1,2,3,4,5,6,7,8,9,10],wl=dm?[50,100,150,200]:[30,45,60,75,90,120];return{run:rl.map(function(v){return[v,v+(dm?' metres':' min')]}),walk:wl.map(function(v){return[v,v+(dm?' metres':' sec')]})}}
-function info(s){if(s.mode==='Walk')return'';var m=[],bad=false;
+function recOpts(t){return[['auto',t==='TEMPO RUN'?'Auto (2.5-3 min/km slower)':'Auto (3 min/km slower)']].concat(pcOpts('rec',false))}
+function segOpts2(dm){var wl=dm?[50,100,150,200]:[30,45,60,75,90,120];return{walk:wl.map(function(v){return[v,v+(dm?' mtr':' sec')]})}}
+function info(s){if(s.mode==='Walk')return'';var m=[],bad=false,conv=false;
  s.seq.forEach(function(b){if(b.k!=='step')return;
   if(s.type==='RUN-WALK'){var w=pr(b.pace,b.pc,s),r=pr(b.wp,b.wc,s);if(w&&r&&w.hi>=r.lo)bad=true}
-  else if((s.type==='INTERVAL RUN'||s.type==='TEMPO RUN')&&(+b.reps||1)>1&&b.rT==='Walk'){var w2=pr(b.pace,b.pc,s),r2=pr(b.rp,b.rpc,s);if(w2&&r2&&w2.hi>=r2.lo)bad=true}});
+  else if((s.type==='INTERVAL RUN'||s.type==='TEMPO RUN')&&(+b.reps||1)>1){var e=recEff(s,b);if(e.conv)conv=true;var w2=pr(b.pace,b.pc,s);if(e.rT==='Walk'&&w2&&e.r&&w2.hi>=e.r.lo)bad=true}});
  if(bad)return'Check: the run pace must be faster than the walk pace.';
  if(s===S.race){s.autoRp=solveAuto(s);
   if(s.seq.some(function(b){return b.k==='step'&&b.pace==='auto'}))m.push(s.autoRp?'Solved run pace '+mm(s.autoRp)+'/km.':'Cannot solve the run pace yet: every other part needs a pace or a distance.');
   var t=totals(s,false);if(t.d){var dm=(t.Dl+t.Dh)/2;if(Math.abs(dm-s.len)>0.05)m.push('Check: your steps add up to '+km(dm)+' km, the race is '+km(s.len)+' km.')}
   return m.join(' ')}
+ if(conv)m.push('Recovery changed to a walk: a jog would be slower than 9:00/km.');
  var nl=netLine(totals(s,true));if(nl)m.push('Outcome: '+nl+(s.seq.some(function(b){return b.k==='str'})&&s.type!=='STRIDES'?' (strides excluded)':''));return m.join(' ')}
-function wcHTML(s){return'<div class="g2"><div><label><input type="checkbox" data-s="wu"'+CX+DIS+(s.wu?' checked':'')+'> Warm-up</label><div style="margin-top:4px">'+si('wuV',s.wuV,1)+'</div><div style="margin-top:4px">'+ss('wuT',['Jog','Walk'],s.wuT||'Jog')+'</div></div><div><label><input type="checkbox" data-s="cd"'+CX+DIS+(s.cd?' checked':'')+'> Cool-down</label><div style="margin-top:4px">'+si('cdV',s.cdV,1)+'</div><div style="margin-top:4px">'+ss('cdT',['Jog','Walk'],s.cdT||'Walk')+'</div></div></div><div class="note">minutes</div>'}
+function wcHTML(s){function col(k,lab){var tp=s[k+'T']||(k==='wu'?'Jog':'Walk'),p=s[k+'P']||(tp==='Walk'?'11-13':'7-7');
+  return'<div><label><input type="checkbox" data-s="'+k+'"'+CX+DIS+(s[k]?' checked':'')+'> '+lab+'</label><div style="margin-top:4px">'+si(k+'V',s[k+'V'],1)+'</div><div style="margin-top:4px">'+ss(k+'T',['Jog','Walk'],tp)+'</div><div style="margin-top:4px">'+ss(k+'P',tp==='Walk'?WP:JP,p)+(p==='custom'?si(k+'Pc',s[k+'Pc']||'',0,'placeholder="7:00"'):'')+'</div></div>'}
+ return'<div class="g2">'+col('wu','Warm-up')+col('cd','Cool-down')+'</div><div class="note">minutes, then pace per km</div>'}
 var PRE_RW=['R700/W50','R900/W100','R950/W50','R1200/W50','R1500/W100','R1550/W50','R1800/W200','R2900/W100','R3000/W200','R3500/W100','R4000/W200'];
-var PRE_INT=['R400/W1.5min','R400/J200','R800/W2min','R800/W200','R1000/W1.5min','R1200/J300','R1600/J400','R1600/W3min','R2000/J400'];
+var PRE_RWT=['R3/W1','R3/W1.5','R4/W1','R5/W1','R6/W1.5','R7/W2','R9/W1','R10/W2','R2/W1'];
+var PRE_IND=['R400/J200','R800/W200','R1200/J300','R1600/J400','R2000/J400'];
+var PRE_INT_T=['R400/W1.5min','R800/W2min','R1000/W1.5min','R1600/W3min'];
+var PRE_TMT=['T10min','T15min','T18min','T24min'];
+var PRE_TMD=['T1600','T2km','T2.4km','T3km','T3.6km','T4km'];
 function parsePre(a){var m=/^R(\d+(?:\.\d+)?)(k|min|s)?\/([JW])(\d+(?:\.\d+)?)(k|min|s)?$/.exec(a);if(!m)return null;var U={k:'km',min:'min',s:'sec'};return{len:+m[1],unit:U[m[2]]||'m',rT:m[3]==='W'?'Walk':'Jog',rV:+m[4],rU:U[m[5]]||'m'}}
-function sfx(u){return u==='km'?'k':u==='min'?'min':u==='sec'?'s':''}
-function abbrOf(s,b){var n=+b.reps||1;if(s.type==='RUN-WALK'){var dm=b.seg==='Distance';return n+'xR'+b.run+(dm?'':'min')+'/W'+b.walk+(dm?'':'s')}return n+'xR'+b.len+sfx(b.unit)+'/'+(b.rT==='Walk'?'W':'J')+b.rV+sfx(b.rU)}
-function presetSel(l){return'<select data-pre="1"'+CX+CY+DIS+'>'+opt([['','Choose a preset...']].concat(l.map(function(x){return[x,x]})),'')+'</select>'}
+function parseRWT(a){var m=/^R(\d+(?:\.\d+)?)\/W(\d+(?:\.\d+)?)$/.exec(a);return m?{run:+m[1],walk:Math.round(+m[2]*60)}:null}
+function parseTmp(a){var m=/^T(\d+(?:\.\d+)?)(km|min)?$/.exec(a);return m?{len:+m[1],unit:m[2]||'m'}:null}
+function sfx(u){return u==='km'?'km':u==='min'?'min':u==='sec'?'s':''}
+function abbrOf(s,b){var n=Math.max(1,Math.round(+b.reps||1));
+ if(s.type==='RUN-WALK'){var dm=b.seg==='Distance';return'(R'+b.run+'/W'+(dm?b.walk:+(b.walk/60).toFixed(2))+') x '+n}
+ if(s.type==='TEMPO RUN')return'(T'+b.len+sfx(b.unit)+') x '+n;
+ var e=recEff(s,b);return'(R'+b.len+sfx(b.unit)+'/'+(e.rT==='Walk'?'W':'J')+b.rV+sfx(b.rU)+') x '+n}
+function presetSel(l,kind,sel){return'<select data-pre="1" data-pk="'+kind+'"'+CX+CY+DIS+'>'+opt([['','Choose a preset...']].concat(l.map(function(x){return[x,x]})),sel||'')+'</select>'}
 function pcSel(b,f,cf,opts){return ss(f,opts,b[f])+(b[f]==='custom'?si(cf,b[cf]||'',0,'placeholder="6:10 or 6:00-6:20"'):'')}
 function rmBtn(i,lab){return DIS?'':'<button class="sm" data-a="rmb:'+CXS.sl+':'+CXS.i+':'+i+'">'+lab+'</button>'}
-function stepEd(s,b,i,sn,race){var t=s.type,n=Math.max(1,Math.round(+b.reps||1)),h='<div class="ac" style="margin:6px 0"><span class="fl">Step '+sn+((t==='RUN-WALK'||t==='INTERVAL RUN')?' <span class="ab">'+abbrOf(s,b)+'</span>':'')+'</span>';CY=' data-bk="'+i+'"';
+function wcSeg(s,k,lab){return s[k]?wcText(s,k,lab+' '):lab+' off'}
+function wcLine(s){return wcSeg(s,'wu','Warm-up').replace(/^Warm-up (\d+)/,'Warm-up $1')+' | '+wcSeg(s,'cd','Cool-down')}
+function wcBlock(s){if(s.wcOpen&&!DIS)return wcHTML(s)+'<button class="sm" data-a="wcedit:'+CXS.sl+':'+CXS.i+'">Done</button>';
+ return'<button class="row sum" data-a="wcedit:'+CXS.sl+':'+CXS.i+'"'+(DIS?' disabled':'')+'><span>'+esc(wcLine(s))+'</span><span class="ab">Edit</span></button>'}
+function blkBtn(i,open,lab){return'<button class="sm" data-a="blk:'+CXS.sl+':'+CXS.i+':'+i+':'+(open?'1':'0')+'">'+lab+'</button>'}
+function srcBar(b,i){return'<div class="g2" style="margin:6px 0">'+['preset','custom'].map(function(k){return'<button class="'+((b.src||'custom')===k?'on':'')+'" data-a="src:'+CXS.sl+':'+CXS.i+':'+i+':'+k+'"'+(DIS?' disabled':'')+'>'+(k==='preset'?'Use preset':'Create own')+'</button>'}).join('')+'</div>'}
+function stepEd(s,b,i,sn,race){var t=s.type,n=Math.max(1,Math.round(+b.reps||1)),x=stepInfo(s,b),multi=(t==='RUN-WALK'||t==='INTERVAL RUN'||t==='TEMPO RUN'),head='Step '+sn+(multi?' <span class="ab">'+abbrOf(s,b)+'</span>':'');
+ var miss=(b.pace==='none'&&!x.empty)?' <span class="warn">run pace missing</span>':'';
+ if(b.open===false)return'<div class="ac" style="margin:6px 0"><button class="row sum" data-a="blk:'+CXS.sl+':'+CXS.i+':'+i+':1"'+(DIS?' disabled':'')+'><span><b>'+head+'</b><small>'+esc(x.empty?'no length, left out of the output':x.line)+miss+'</small></span><span class="ab">Edit</span></button></div>';
+ CY=' data-bk="'+i+'"';var h='<div class="ac" style="margin:6px 0"><span class="fl">'+head+'</span>',src=b.src||'custom',sh=!multi||src==='custom'||!!b.pre;
  if(t==='RUN-WALK'){var dm=b.seg==='Distance',o=segOpts2(dm);
-  h+='<div class="g2">'+F('Preset (editable after picking)',presetSel(PRE_RW))+'<span></span></div><div class="g3">'+F('Segments by',ss('seg',['Distance','Time'],b.seg))+F('Run',ss('run',o.run,b.run,1))+F('Walk',ss('walk',o.walk,b.walk,1))+'</div><div class="g3">'+F('Repeats (x)',si('reps',b.reps,1))+F('Run pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+F('Walk pace /km',pcSel(b,'wp','wc',WP))+'</div>'}
- else if(t==='INTERVAL RUN'||t==='TEMPO RUN'){if(t==='INTERVAL RUN')h+='<div class="g2">'+F('Preset (editable after picking)',presetSel(PRE_INT))+'<span></span></div>';h+='<div class="g3">'+F(t==='TEMPO RUN'?'Sets (x)':'Reps (x)',si('reps',b.reps,1))+F('Length',si('len',b.len,1))+F('Unit',ss('unit',UN,b.unit))+'</div><div class="g2">'+F('Run pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+'<span></span></div>';
-  if(n>1)h+='<div class="g3">'+F('Recovery',si('rV',b.rV,1))+F('Rec. unit',ss('rU',UN,b.rU))+F('Rec. type',ss('rT',['Jog','Walk'],b.rT))+'</div><div class="g2">'+F('Recovery pace /km',pcSel(b,'rp','rpc',b.rT==='Walk'?WP:pcOpts('rec',false)))+'<span></span></div>';
-  else h+='<div class="note">'+(t==='TEMPO RUN'?'Sets 1 is one continuous tempo. More than 1 adds recovery.':'Reps above 1 adds recovery.')+'</div>'}
- else h+='<div class="g3">'+F('Length',si('len',b.len,1))+F('Unit',ss('unit',UN,b.unit))+'<span></span></div><div class="g2">'+F('Run pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+'<span></span></div>';
- var si0=stepInfo(s,b),x=dtLine(si0.T);h+='<div class="note"><b>'+(si0.empty?'Add a length. A step with no length is left out of the output.':'Outcome: '+(x||'add a pace to see the time'))+'</b></div>'+(b.pace==='none'&&!si0.empty?'<div class="note warn">Choose a run pace, or Self Select.</div>':'');
- if(sn>1||t==='STRIDES')h+=rmBtn(i,'Remove Step '+sn);CY='';return h+'</div>'}
-function strEd(s,b,i){CY=' data-bk="'+i+'"';var x=strInfo(s,b),h='<div class="ac" style="margin:6px 0"><span class="fl">Strides</span><div class="g3">'+F('Length',ss('len',STRL,b.len))+F('Repeats (x)',si('reps',b.reps,1))+F('Recovery',ss('rec',STRR,b.rec))+'</div><div class="g2">'+F('Rec. type',ss('rT',['Jog','Walk'],b.rT))+F('Stride pace /km',pcSel(b,'pace','pc',pcOpts('stride',false)))+'</div>';
+  h+='<div class="g2">'+F('Measure by',ss('seg',['Distance','Time'],b.seg))+'<span></span></div>'+srcBar(b,i);
+  if(src==='preset')h+=F('Preset',presetSel(dm?PRE_RW:PRE_RWT,dm?'rw':'rwt',b.pre));
+  if(sh)h+='<div class="g2">'+F('Reps (x)',si('reps',b.reps,1))+'<span></span></div><div class="sub">Run</div><div class="g3">'+F(dm?'Length (mtr)':'Length (min)',si('run',b.run,1))+F('Pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+'<span></span></div><div class="sub">Walk</div><div class="g3">'+F(dm?'Length (mtr)':'Length',dm?si('walk',b.walk,1):ss('walk',o.walk,b.walk,1))+F('Pace /km',pcSel(b,'wp','wc',WP))+'<span></span></div>'}
+ else if(t==='INTERVAL RUN'||t==='TEMPO RUN'){var tmp=t==='TEMPO RUN',meas=b.meas||(tmp?'T':'D'),lst=tmp?(meas==='T'?PRE_TMT:PRE_TMD):(meas==='D'?PRE_IND:PRE_INT_T);
+  h+='<div class="g2">'+F('Measure by',ss('meas',[['D','Distance'],['T','Time']],meas))+'<span></span></div>'+srcBar(b,i);
+  if(src==='preset')h+=F('Preset',presetSel(lst,tmp?'tmp':'int',b.pre));
+  if(sh){h+='<div class="g2">'+F(tmp?'Sets (x)':'Reps (x)',si('reps',b.reps,1))+'<span></span></div><div class="sub">'+(tmp?'Tempo':'Run')+'</div><div class="g3">'+F('Length',si('len',b.len,1))+F('Unit',ss('unit',UN,b.unit))+F('Pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+'</div>';
+   if(n>1)h+='<div class="sub">Recovery</div><div class="g3">'+F('Length',si('rV',b.rV,1))+F('Unit',ss('rU',UN,b.rU))+(tmp?'<span></span>':F('Type',ss('rT',['Jog','Walk'],b.rT)))+'</div><div class="g2">'+F('Recovery pace /km',pcSel(b,'rp','rpc',(tmp||b.rT!=='Walk')?recOpts(t):WP))+'<span></span></div>';
+   else h+='<div class="note">'+(tmp?'Sets 1 is one continuous tempo. More than 1 adds a jog recovery.':'Reps above 1 adds recovery.')+'</div>'}}
+ else h+='<div class="g3">'+F('Unit',ss('unit',[['km','km'],['min','min']],b.unit))+F('Length',si('len',b.len,1))+F('Pace /km',pcSel(b,'pace','pc',pcOpts('work',race)))+'</div>';
+ var d0=dtLine(x.T);h+=(sh?'<div class="note"><b>'+(x.empty?'Add a length. A step with no length is left out of the output.':'Outcome: '+(d0||'add a pace to see the time'))+'</b></div>'+(b.pace==='none'&&!x.empty?'<div class="note warn">Choose a run pace, or Self Select.</div>':''):'');
+ CY='';h+=(DIS?'':(sh?blkBtn(i,false,'Done'):'')+((sn>1||t==='STRIDES')?rmBtn(i,'Remove Step '+sn):''));return h+'</div>'}
+function strEd(s,b,i){var x=strInfo(s,b),miss=(s.type==='STRIDES'&&b.pace==='none')?' <span class="warn">stride pace missing</span>':'';
+ if(b.open===false)return'<div class="ac" style="margin:6px 0"><button class="row sum" data-a="blk:'+CXS.sl+':'+CXS.i+':'+i+':1"'+(DIS?' disabled':'')+'><span><b>Strides</b><small>'+esc(x.line)+miss+'</small></span><span class="ab">Edit</span></button></div>';
+ CY=' data-bk="'+i+'"';var h='<div class="ac" style="margin:6px 0"><span class="fl">Strides</span><div class="g3">'+F('Length',ss('len',STRL,b.len))+F('Repeats (x)',si('reps',b.reps,1))+F('Recovery',ss('rec',STRR,b.rec))+'</div><div class="g2">'+F('Rec. type',ss('rT',['Jog','Walk'],b.rT))+F('Stride pace /km',pcSel(b,'pace','pc',pcOpts('stride',false)))+'</div>';
  h+='<div class="note"><b>'+(s.type==='STRIDES'?'Outcome: '+(dtLine(x.T)||'add a stride pace to see the outcome'):'Not counted in the session net')+'</b></div>'+(s.type==='STRIDES'&&b.pace==='none'?'<div class="note warn">Choose a stride pace, or Self Select.</div>':'');
- if(s.type!=='STRIDES')h+=rmBtn(i,'Remove strides');CY='';return h+'</div>'}
+ CY='';h+=(DIS?'':blkBtn(i,false,'Done')+(s.type!=='STRIDES'?rmBtn(i,'Remove strides'):''));return h+'</div>'}
 function blocksEd(s,race){var h='',sn=0,ns=0,str=0,q=s.type!=='STRIDES';
  s.seq.forEach(function(b){if(b.k==='step')ns++;else str++});
  function ins(idx,lab){return(q&&str<3&&!DIS)?'<button class="sm" data-a="ins:'+CXS.sl+':'+CXS.i+':'+idx+'">+ Add strides '+lab+'</button>':''}
@@ -198,19 +243,20 @@ function blocksEd(s,race){var h='',sn=0,ns=0,str=0,q=s.type!=='STRIDES';
  if(!q&&ns===0&&!DIS)h+='<button class="sm" data-a="addfirst:'+CXS.sl+':'+CXS.i+'">+ Add Step 1</button>';
  s.seq.forEach(function(b,i){if(b.k==='step'){sn++;h+=stepEd(s,b,i,sn,race)+((!s.seq[i+1]||s.seq[i+1].k!=='str')?ins(i+1,'after Step '+sn):'')}else h+=strEd(s,b,i)});
  if(q&&ns<3&&!DIS)h+='<button class="sm" data-a="addstep:'+CXS.sl+':'+CXS.i+'">+ Add Step '+(ns+1)+'</button>';return h}
+var WPD=['3|km','4|km','5|km','6|km','7.5|km','9|km'],WPT=['20|min','30|min','45|min','60|min','75|min','90|min'];
 function ed(s,race){var walk=s.mode==='Walk',h='';
  if(race)h+='<div class="g3">'+F('Distance (km)',si('len',s.len,1))+F('Goal time (min)',si('oth',s.oth,1))+F('Splits',ss('style',['Even','Negative'],s.style))+'</div>';
- if(!walk){h+=wcHTML(s);h+=F('Run type',ss('type',RT.map(function(t){return[t,t]}),s.type))}
- if(walk)h+='<div class="g3">'+F('Length',si('len',s.len,1))+F('Unit',ss('unit',['km','min'],s.unit))+'<span></span></div><div class="g2">'+F('Walk pace /km',ss('pace',[['auto','No pace']].concat(WP),s.pace)+(s.pace==='custom'?si('pc',s.pc,0,'placeholder="10:30"'):''))+'</div>';
+ if(!walk){h+=F('Run type',ss('type',RT.map(function(t){return[t,t]}),s.type));h+=wcBlock(s)}
+ if(walk){var wl=s.unit==='min'?WPT:WPD;h+='<div class="g2">'+F('Measure by',ss('unit',[['km','Distance (km)'],['min','Time (min)']],s.unit))+F('Preset','<select data-wpre="1"'+CX+DIS+'>'+opt([['','Choose a preset...']].concat(wl.map(function(x){var q=x.split('|');return[q[0],q[0]+' '+q[1]]})),'')+'</select>')+'</div><div class="g2">'+F('Length ('+(s.unit==='min'?'min':'km')+')',si('len',s.len,1))+F('Walk pace /km',ss('pace',[['auto','No pace']].concat(WP),s.pace)+(s.pace==='custom'?si('pc',s.pc,0,'placeholder="10:30"'):''))+'</div>'}
  else h+=blocksEd(s,race);
  var inf=info(s);if(inf)h+='<div class="note'+(/Check|Cannot/.test(inf)?' warn':'')+'"><b>'+inf+'</b></div>';
  if(!race)h+=F('Wording (editable)','<input data-s="ovr"'+CX+DIS+' value="'+esc(s.ovr!=null?s.ovr:parts(s).d)+'">')+(DIS?'':'<button data-a="rst:'+CXS.sl+':'+CXS.i+'" class="sm">Reset wording</button>');
  return h}
-function actEd(sl,i,a,lk){CX=' data-sl="'+sl+'" data-i="'+i+'"';CY='';DIS=lk?' disabled':'';CXS={sl:sl,i:i};var t=a.t,h='<div class="ac"><select data-lab="1"'+CX+DIS+'>'+opt(LB,t)+'</select>';
+function actEd(sl,i,a,lk){CX=' data-sl="'+sl+'" data-i="'+i+'"';CY='';DIS=lk?' disabled':'';CXS={sl:sl,i:i};var t=a.t,h='<div class="ac"><div class="hd2"><b>'+sl+(i?' \u00b7 '+(i+1):'')+'</b><select data-lab="1"'+CX+DIS+'>'+opt(LB,t)+'</select></div>';
  if(t==='RUN'||t==='WALK')h+=ed(a,false);
- else if(t==='SW')h+='<div style="margin-top:8px">'+ss('focus',SWF,a.focus)+'</div>';
+ else if(t==='SW')h+=ss('focus',SWF,a.focus);
  else if(t==='RIDE')h+='<div class="g3" style="margin-bottom:0">'+ss('type',['Easy','Endurance','Tempo','Interval','Long'],a.type)+si('len',a.len,1)+ss('unit',['km','min'],a.unit)+'</div>';
- else if(t==='SWIM')h+='<div class="g2" style="margin-bottom:0">'+si('len',a.len,1)+ss('unit',['m','min'],a.unit)+'</div>';
+ else if(t==='SWIM')h+='<div class="g2" style="margin-bottom:0">'+si('len',a.len,1)+ss('unit',[['m','mtr'],['min','min']],a.unit)+'</div>';
  if(i===1&&!lk)h+='<button class="sm" data-a="rmact:'+sl+'">Remove this activity</button>';
  CX='';CY='';DIS='';return h+'</div>'}
 function setupT(){var race=S.ptype==='Race day',inFrame=window.top!==window;CX='';CY='';DIS='';CXS={sl:'',i:0};
@@ -218,16 +264,18 @@ function setupT(){var race=S.ptype==='Race day',inFrame=window.top!==window;CX='
  '<div class="cd"><span class="fl">Plan type</span><div class="g2">'+['Weekly plan','Race day'].map(function(p){return'<button data-a="ptype:'+p+'" class="'+(S.ptype===p?'on':'')+'">'+p+'</button>'}).join('')+'</div>'+
  (race?'':'<div class="g2">'+F('Start date (optional)','<input type="date" data-k="start" value="'+esc(S.start)+'">')+F('Show dates in plan','<div class="g2" style="margin:0">'+[['1','Yes'],['0','No']].map(function(o){return'<button data-a="dates:'+o[0]+'" class="'+((S.showDates?'1':'0')===o[0]?'on':'')+'"'+(S.start?'':' disabled')+'>'+o[1]+'</button>'}).join('')+'</div>')+'</div><div class="note">With a start date, the message and PDF say when the plan starts, for example "Plan starts from Friday 23rd October 2026".</div>')+'</div>'+
  (race?'<div class="cd"><b>Race</b>'+ed(S.race,true)+'</div>':'')+acc('chk','Setup check ('+PAGE_VERSION+')','<button data-a="check">Check setup</button><div class="note" style="white-space:pre-line">'+esc(S.chk||'')+'</div>')+'<button data-a="reset">'+(armed?'Tap again to confirm reset':'Reset everything')+'</button>'}
-function dayEditor(w,d,lk,e){var h='<div class="cd" style="margin:0 0 8px;border-color:var(--ac)"><b>'+esc(lab(S.cur,d.n))+'</b>';
+function dayEditor(w,d,lk,e){var h='<div class="cd" style="margin:0 0 8px;border-color:var(--ac)">',op=S.open||{};
  if(lk)h+='<div class="note warn">'+d.n+' is a copy of '+w.days[d.link].n+' and is locked. Edit '+w.days[d.link].n+' to change it.</div><button class="sm" data-a="unlink">Unlink to edit '+d.n+' separately</button>';
- ['AM','PM'].forEach(function(sl){var s=e[sl];if(!s)return;h+='<div style="margin-top:10px"><span class="fl">'+sl+' session</span>'+s.map(function(a,i){return actEd(sl,i,a,lk)}).join('')+(!lk&&s.length<2?'<button class="sm" data-a="addact:'+sl+'">+ Add another activity to '+sl+'</button>':'')+(!lk&&sl==='PM'?'<button class="sm" data-a="rmpm">Remove PM session</button>':'')+'</div>'});
- if(!lk&&!e.PM)h+='<div style="margin-top:10px"><button class="sm" data-a="addpm">+ Add PM session</button></div>';
- if(!lk)h+='<div class="fl" style="margin-top:12px">Duplicate this day to (linked copies, locked)</div><div class="ch">'+w.days.map(function(x,i){return x===d?'':'<label class="chip"><input type="checkbox" data-d="'+i+'"'+(S.dup.indexOf(i)>-1?' checked':'')+'> '+x.n+'</label>'}).join('')+'</div><button data-a="dup" class="sm">Duplicate</button>';
+ h+='<div class="sess">';
+ ['AM','PM'].forEach(function(sl){var s=e[sl];if(!s)return;h+='<div>'+s.map(function(a,i){return actEd(sl,i,a,lk)}).join('')+(!lk&&s.length<2&&s[0].t!=='NIL'?'<button class="sm" data-a="addact:'+sl+'">+ Add another activity to '+sl+'</button>':'')+(!lk&&sl==='PM'?'<button class="sm" data-a="rmpm">Remove PM session</button>':'')+'</div>'});
+ h+='</div>';
+ if(!lk&&!e.PM)h+='<button class="sm" data-a="addpm">+ Add PM session</button>';
+ if(!lk)h+='<button class="sm" data-a="tog:dup">'+(op.dup?'Hide duplicate options':'Duplicate this day...')+'</button>'+(op.dup?'<div class="fl" style="margin-top:8px">Duplicate this day to (linked copies, locked)</div><div class="ch">'+w.days.map(function(x,i){return x===d?'':'<label class="chip"><input type="checkbox" data-d="'+i+'"'+(S.dup.indexOf(i)>-1?' checked':'')+'> '+x.n+'</label>'}).join('')+'</div><button data-a="dup" class="sm">Duplicate</button>':'');
  return h+'</div>'}
 function weeksT(){var w=S.weeks[S.cur],mp=missing(),h='<div class="tabs">';
  S.weeks.forEach(function(x,i){h+='<button data-a="wk:'+i+'" class="'+(i===S.cur?'on':'')+'">Week '+(i+1)+'</button>'});if(S.weeks.length<3)h+='<button data-a="addwk">+ Week</button>';h+='</div>';
-  w.days.forEach(function(x,i){var e2=eff(S.cur,i),am=slotT(e2.AM),pm=slotT(e2.PM);h+='<button data-a="sel:'+i+'" class="row'+(i===S.sel?' on':'')+'"><b>'+esc(lab(S.cur,x.n))+'</b>'+(x.link!==null?' &nbsp;copy of '+w.days[x.link].n+' (locked)':'')+(mp.some(function(q){return q.wi===S.cur&&q.di===i})?' <span class="warn">run pace missing</span>':'')+'<div class="note" style="margin:0;color:inherit">AM: '+esc(am||'NIL')+(e2.PM?' | PM: '+esc(pm||'NIL'):'')+'</div></button>';if(i===S.sel)h+=dayEditor(w,x,x.link!==null,e2)});
- h+='<div class="cd"><b>Copy and build weeks</b>'+F('When copying, change distances by','<select data-k="prog" data-n="1">'+opt([[0,'No change'],[0.05,'+5%'],[0.1,'+10%']],S.prog)+'</select>')+'<div class="g2"><button data-a="cpn"'+(S.cur>=2?' disabled':'')+'>Copy to Week '+(S.cur+2)+'</button><button data-a="cpa"'+(S.cur>=2?' disabled':'')+'>Copy to all later</button><button data-a="nb"'+(S.weeks.length>=3?' disabled':'')+'>New blank week</button><button data-a="rm"'+(S.weeks.length<=1?' disabled':'')+'>Remove Week '+(S.cur+1)+'</button></div><div class="note">'+esc(S.status)+'</div></div>';
+ w.days.forEach(function(x,i){var e2=eff(S.cur,i),am=slotT(e2.AM),pm=slotT(e2.PM);h+='<button data-a="sel:'+i+'" class="row'+(i===S.sel?' on':'')+'"><b>'+esc(lab(S.cur,x.n))+'</b>'+(x.link!==null?' &nbsp;copy of '+w.days[x.link].n+' (locked)':'')+(mp.some(function(q){return q.wi===S.cur&&q.di===i})?' <span class="warn">run pace missing</span>':'')+'<div class="note" style="margin:0;color:inherit">AM: '+esc(am||'NIL')+(e2.PM?' | PM: '+esc(pm||'NIL'):'')+'</div></button>';if(i===S.sel)h+=dayEditor(w,x,x.link!==null,e2)});
+ h+=acc('weeks','Copy and build weeks',F('When copying, change distances by','<select data-k="prog" data-n="1">'+opt([[0,'No change'],[0.05,'+5%'],[0.1,'+10%']],S.prog)+'</select>')+'<div class="g2"><button data-a="cpn"'+(S.cur>=2?' disabled':'')+'>Copy to Week '+(S.cur+2)+'</button><button data-a="cpa"'+(S.cur>=2?' disabled':'')+'>Copy to all later</button><button data-a="nb"'+(S.weeks.length>=3?' disabled':'')+'>New blank week</button><button data-a="rm"'+(S.weeks.length<=1?' disabled':'')+'>Remove Week '+(S.cur+1)+'</button></div>');
  return h}
 function logRow(ch){var d=new Date(),P=plan();return[['Logged at',d.toDateString()+', '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})],['Client',S.name||'(name)'],['Mobile',S.phone||'-'],['Email',S.email||'-'],['Plan',S.ptype+(P.race?'':', '+S.weeks.length+' week(s)')],['Channel',ch],['Message',msgText(P).replace(/\n/g,' ').slice(0,70)+'...']]}
 function loadPersist(){S.gate=null;S.go=false;S.busy=null;S._shown='';if(!S.open)S.open={msg:true};try{S.code=localStorage.getItem('rp_code')||'';var sh=localStorage.getItem('rp_sheet');S.sheet=sh?JSON.parse(sh):null}catch(e){S.code=S.code||'';S.sheet=S.sheet||null}}
@@ -279,6 +327,11 @@ function copyW(w,f){var c=cl(w);if(f!==1)c.days.forEach(function(d){['AM','PM'].
  if(a.seq)a.seq.forEach(function(b){if(b.k!=='step')return;if(a.type==='RUN-WALK')b.reps=Math.max(1,Math.round(b.reps*f));else if(a.type!=='INTERVAL RUN'&&(+b.reps||1)<2&&b.unit!=='sec'){var u=b.unit==='m'?50:0.5;b.len=Math.round(b.len*f/u)*u}});
  else if(a.len!=null&&a.t!=='NIL'&&a.t!=='SW'){var u2=a.t==='SWIM'?50:0.5;a.len=Math.round(a.len*f/u2)*u2}
  a.ovr=null})})});return c}
+function wcDefaults(s,t){var j='7-7',w='11-13';s.wu=true;s.cd=true;s.wcOpen=false;
+ if(t==='RECOVERY RUN'){s.wuV=10;s.wuT='Walk';s.wuP=w;s.cdV=5;s.cdT='Walk';s.cdP=w}
+ else if(t==='RUN-WALK'){s.wuV=10;s.wuT='Walk';s.wuP=w;s.cdV=10;s.cdT='Walk';s.cdP=w}
+ else if(t==='INTERVAL RUN'||t==='TEMPO RUN'){s.wuV=15;s.wuT='Jog';s.wuP=j;s.cdV=10;s.cdT='Jog';s.cdP=j}
+ else{s.wuV=10;s.wuT='Jog';s.wuP=j;s.cdV=5;s.cdT='Walk';s.cdP=w}}
 function dayS(){return S.weeks[S.cur].days[S.sel]}
 function actOf(sl,i){return sl?dayS()[sl][+i]:S.race}
 document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el.type==='checkbox'?el.checked:(d.n?+el.value:el.value);
@@ -286,14 +339,24 @@ document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el
  if(d.lab!==undefined){dayS()[d.sl][+d.i]=mkA(el.value);render();return}
  if(d.k!==undefined)S[d.k]=v;
  else if(d.d!==undefined){var i=+d.d,j=S.dup.indexOf(i);if(j>-1)S.dup.splice(j,1);else S.dup.push(i);return}
- else if(d.pre!==undefined){var s3=d.sl?dayS()[d.sl][+d.i]:S.race,b3=s3.seq[+d.bk],pp=parsePre(el.value);
-  if(pp){if(s3.type==='RUN-WALK'){b3.seg='Distance';b3.run=pp.len;b3.walk=pp.rV;if(!(+b3.reps>0))b3.reps=6}else{b3.len=pp.len;b3.unit=pp.unit;b3.rV=pp.rV;b3.rU=pp.rU;b3.rT=pp.rT;b3.rp=pp.rT==='Walk'?'10-10':'none';if(!(+b3.reps>1))b3.reps=5}s3.ovr=null}}
+ else if(d.wpre!==undefined){var s4=dayS()[d.sl][+d.i];if(el.value){s4.len=+el.value;s4.ovr=null}}
+ else if(d.pre!==undefined){var s3=d.sl?dayS()[d.sl][+d.i]:S.race,b3=s3.seq[+d.bk],k3=d.pk,pp;b3.pre=el.value;
+  if(el.value){
+   if(k3==='rw'){pp=parsePre(el.value);if(pp){b3.seg='Distance';b3.run=pp.len;b3.walk=pp.rV}}
+   else if(k3==='rwt'){pp=parseRWT(el.value);if(pp){b3.seg='Time';b3.run=pp.run;b3.walk=pp.walk}}
+   else if(k3==='int'){pp=parsePre(el.value);if(pp){b3.len=pp.len;b3.unit=pp.unit;b3.rV=pp.rV;b3.rU=pp.rU;b3.rT=pp.rT;b3.rp=pp.rT==='Walk'?'10-12':'auto';if(!(+b3.reps>1))b3.reps=5}}
+   else if(k3==='tmp'){pp=parseTmp(el.value);if(pp){b3.len=pp.len;b3.unit=pp.unit;b3.rT='Jog';b3.rp='auto';if(pp.unit==='min'){b3.rV=3;b3.rU='min'}else{b3.rV=400;b3.rU='m'}if(!(+b3.reps>0))b3.reps=1}}
+   if((k3==='rw'||k3==='rwt')&&!(+b3.reps>0))b3.reps=6}
+  s3.ovr=null}
  else if(d.s!==undefined){var s=d.sl?dayS()[d.sl][+d.i]:S.race,tg=s;
   if(d.bk!==undefined)tg=s.seq[+d.bk];
-  if(d.s==='unit'&&tg===s&&s.t==='WALK'){var t=s.len;s.len=s.oth;s.oth=t}
-  if(d.s==='seg'){tg.run=v==='Distance'?900:4;tg.walk=v==='Distance'?100:60}
-  if(d.s==='rT'&&tg.k==='step')tg.rp=v==='Walk'?'10-10':'none';
-  if(d.s==='type'&&tg===s&&s.seq){s.seq=[mkStep(v)];if(v==='STRIDES')s.seq.push(mkStr())}
+  if(d.s==='unit'&&tg===s&&s.t==='WALK'){s.len=v==='min'?45:5}
+  if(d.s==='seg'){tg.run=v==='Distance'?900:4;tg.walk=v==='Distance'?100:60;tg.pre=''}
+  if(d.s==='meas'){tg.pre='';var tm=s.type==='TEMPO RUN';if(v==='D'){tg.len=tm?1600:400;tg.unit='m';tg.rV=tm?400:200;tg.rU='m'}else{tg.len=tm?20:3;tg.unit='min';tg.rV=tm?3:90;tg.rU=tm?'min':'sec'}}
+  if(d.s==='rT'&&tg.k==='step')tg.rp=v==='Walk'?'10-12':'auto';
+  if(d.s==='wuT')s.wuP=v==='Walk'?'11-13':'7-7';
+  if(d.s==='cdT')s.cdP=v==='Walk'?'11-13':'7-7';
+  if(d.s==='type'&&tg===s&&s.seq){s.seq=[mkStep(v)];if(v==='STRIDES')s.seq.push(mkStr());wcDefaults(s,v)}
   tg[d.s]=v;if(d.s!=='ovr')s.ovr=null}
  render()});
 document.addEventListener('input',function(e){if(e.target.dataset.out){S.out=e.target.value;$('bub').innerHTML=bub(S.out)}
@@ -306,6 +369,9 @@ async function act(raw){var a=raw.split(':'),k=a[0],w=S.weeks[S.cur],j;
  else if(k==='gatego'){var pend=S.gate.a;S.gate=null;S.go=true;await act(pend);return}
  else if(k==='check'){S.chk='Checking...';api({action:'ping'},true).then(function(j){var f=j.folderOk?'Folder: '+j.folder+' ('+j.sheets+' Sheets inside)':'Folder: NOT FOUND, check FOLDER_ID in Script properties';S.chk='Page version: '+PAGE_VERSION+'\nScript version: '+j.version+((parseInt(String(j.version).replace(/\D/g,''))||0)<16?'  (older than this page needs: update Code.gs)':'  (OK, no script update needed for this page)')+'\nAccess code: OK\n'+f+'\nEmails left today: '+j.mailQuota;render()}).catch(function(x){S.chk='Page version: '+PAGE_VERSION+'\nCould not complete the check: '+x.message;render()})}
  else if(k==='tog'){S.open=S.open||{};S.open[a[1]]=!S.open[a[1]]}
+ else if(k==='wcedit'){var a5=actOf(a[1],a[2]);a5.wcOpen=!a5.wcOpen}
+ else if(k==='src'){var a7=actOf(a[1],a[2]);a7.seq[+a[3]].src=a[4]}
+ else if(k==='blk'){var a6=actOf(a[1],a[2]);a6.seq[+a[3]].open=(a[4]==='1')}
  else if(k==='toastx'){$('toast').innerHTML=''}
  else if(k==='tab')S.tab=a[1];else if(k==='ptype')S.ptype=a[1];else if(k==='dates')S.showDates=a[1]==='1';
  else if(k==='wk'){S.cur=+a[1];S.sel=0}
