@@ -33,7 +33,8 @@ button{font-weight:600;cursor:pointer}button:disabled,input:disabled,select:disa
 <script>
 var $=function(i){return document.getElementById(i)};
 // ---- SETTINGS: paste these after deploying the Apps Script ----
-var PAGE_VERSION="v20";
+var PAGE_VERSION="v21";
+var VIEWER_BASE="https://abilityphysio.github.io/TRAINING-PLAN-GENERATOR/view.html";
 var ENDPOINT="https://script.google.com/macros/s/AKfycbyuL1XanKshcx7EqJu7HPHCsRZhMR_yV2S9x4-PP4y1I4VhUVVZ2oE7rbAHmSAHaoeQDA/exec";
 var DN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 var TYPES=['Easy','Recovery','Interval','Tempo','Long Run','Run'],LEN={Easy:5,Recovery:3,Interval:5,Tempo:5,'Long Run':10,Run:5};
@@ -278,7 +279,7 @@ function weeksT(){var w=S.weeks[S.cur],mp=missing(),h='<div class="tabs">';
  h+=acc('weeks','Copy and build weeks',F('When copying, change distances by','<select data-k="prog" data-n="1">'+opt([[0,'No change'],[0.05,'+5%'],[0.1,'+10%']],S.prog)+'</select>')+'<div class="g2"><button data-a="cpn"'+(S.cur>=2?' disabled':'')+'>Copy to Week '+(S.cur+2)+'</button><button data-a="cpa"'+(S.cur>=2?' disabled':'')+'>Copy to all later</button><button data-a="nb"'+(S.weeks.length>=3?' disabled':'')+'>New blank week</button><button data-a="rm"'+(S.weeks.length<=1?' disabled':'')+'>Remove Week '+(S.cur+1)+'</button></div>');
  return h}
 function logRow(ch){var d=new Date(),P=plan();return[['Logged at',d.toDateString()+', '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})],['Client',S.name||'(name)'],['Mobile',S.phone||'-'],['Email',S.email||'-'],['Plan',S.ptype+(P.race?'':', '+S.weeks.length+' week(s)')],['Channel',ch],['Message',msgText(P).replace(/\n/g,' ').slice(0,70)+'...']]}
-function loadPersist(){S.gate=null;S.go=false;S.mk=false;if(S.shareNew===undefined)S.shareNew=true;S.busy=null;S._shown='';if(!S.open)S.open={msg:true};try{S.code=localStorage.getItem('rp_code')||'';var sh=localStorage.getItem('rp_sheet');S.sheet=sh?JSON.parse(sh):null}catch(e){S.code=S.code||'';S.sheet=S.sheet||null}}
+function loadPersist(){S.gate=null;S.go=false;if(!S.sendMode)S.sendMode='link';S.mk=false;if(S.shareNew===undefined)S.shareNew=true;S.busy=null;S._shown='';if(!S.open)S.open={msg:true};try{S.code=localStorage.getItem('rp_code')||'';var sh=localStorage.getItem('rp_sheet');S.sheet=sh?JSON.parse(sh):null}catch(e){S.code=S.code||'';S.sheet=S.sheet||null}}
 function dOf(wi,day){if(!S.start)return null;var p=S.start.split('-'),b=new Date(+p[0],+p[1]-1,+p[2]);return new Date(b.getFullYear(),b.getMonth(),b.getDate()-((b.getDay()+6)%7)+7*wi+DN.indexOf(day))}
 function fD(d){return d.getDate()+' '+MN[d.getMonth()]}
 function tabTitle(){var P=plan(),n=new Date();if(P.race||!S.start)return(P.race?'Race day ':'Plan ')+fD(n)+' '+n.getFullYear();var p=S.start.split('-'),b=new Date(+p[0],+p[1]-1,+p[2]),e=dOf(S.weeks.length-1,'Sun');return fD(b)+(b.getFullYear()!==e.getFullYear()?' '+b.getFullYear():'')+' - '+fD(e)+' '+e.getFullYear()}
@@ -310,15 +311,35 @@ function banner(){var m=missing();if(!m.length)return'';return'<div class="cd" s
 function hash(s){var h=0,i;for(i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h}
 function showToast(m){var k=/failed|wrong|could not|cannot|not found|enter your|add the|add an|choose|not set|invalid/i.test(m)?'err':(/\.\.\.$/.test(m)?'wait':'ok'),el=$('toast');el.innerHTML='<div class="tb '+k+'" data-a="toastx">'+esc(m)+'</div>';clearTimeout(window._tt);if(k!=='wait')window._tt=setTimeout(function(){el.innerHTML=''},k==='err'?7000:3500)}
 function acc(key,title,body){var o=!!(S.open&&S.open[key]);return'<div class="cd"><button class="acc" data-a="tog:'+key+'">'+title+'<span>'+(o?'\u25B2':'\u25BC')+'</span></button>'+(o?'<div style="margin-top:10px">'+body+'</div>':'')+'</div>'}
+function kindOf(n){n=String(n).toLowerCase();return/^sw|strength/.test(n)?'sw':(/walk/.test(n)&&!/run/.test(n))?'walk':/ride/.test(n)?'ride':/swim/.test(n)?'swim':'run'}
+function slidesData(){var P=plan(),o={v:1,title:'Your plan',period:(!P.race&&S.start)?tabTitle():''};
+ if(P.race){o.race={head:P.head,title:P.title,wu:cln(P.wu,'Warm up : '),lines:P.plan,cd:cln(P.cd,'Cool down : '),net:P.net||'',notes:P.lines,splits:P.splits};return o}
+ o.weeks=P.map(function(w,wi){return{n:wi+1,days:w.rows.map(function(r){var day=DN[r.di],dt=dOf(wi,day),ss={AM:[],PM:[]},sess=[];
+  r.acts.forEach(function(a){ss[a.sl].push({name:a.name,kind:kindOf(a.name),wu:cln(a.wu,'Warm up : '),lines:a.lines,cd:cln(a.cd,'Cool down : '),net:a.net||'',note:a.note?a.note.replace(/^\* /,''):''})});
+  ['AM','PM'].forEach(function(k){if(ss[k].length)sess.push({sl:k,acts:ss[k]})});
+  var iso=dt?dt.getFullYear()+'-'+('0'+(dt.getMonth()+1)).slice(-2)+'-'+('0'+dt.getDate()).slice(-2):'';
+  return{d:day,date:dt?fD(dt):'',iso:iso,sessions:sess}})}});return o}
+function slideKey(){return hash(JSON.stringify(slidesData()))}
+function linkFresh(){return !!S.slideUrl&&S.slideKey===slideKey()&&(Date.now()-(S.slideAt||0))<40*86400000}
+function needLink(){return S.sendMode!=='text'&&!linkFresh()}
+function mkLink(){var d=slidesData(),key=hash(JSON.stringify(d));
+ return api({action:'savePlan',channel:'Slides link',data:d,summary:S.ptype+(d.weeks?', '+d.weeks.length+' week(s)':'')}).then(function(j){S.slideUrl=VIEWER_BASE+'?p='+j.code;S.slideKey=key;S.slideAt=Date.now();return S.slideUrl})}
+function finalMsg(){var t=S.out!==null?S.out:msgText(plan()),m=S.sendMode||'link',link=linkFresh()?S.slideUrl:'[the link is made when you send]';
+ if(m==='text')return t;
+ if(m==='link')return'Hi, here is your '+(S.ptype==='Race day'?'race plan':'plan')+'. Swipe through the days:\n'+link;
+ return t+'\n\nOpen as slides:\n'+link}
+function outMsg(){return(needLink()?mkLink():Promise.resolve()).then(function(){return finalMsg()})}
 function outT(){var P=plan(),t=S.out!==null?S.out:msgText(P),op=S.open||{};
- var msg=(op.edit?'<span class="fl">Message text (edit)</span><textarea data-out="1">'+esc(t)+'</textarea>'+(S.out!==null?'<button data-a="regen" class="sm">Regenerate (discard edits)</button>':''):'')+'<div class="bub" id="bub">'+bub(t)+'</div><div class="g2"><button data-a="copy">Copy</button><button data-a="wa" class="go">Open WhatsApp</button></div><button class="sm" data-a="tog:edit">'+(op.edit?'Hide text editor':'Edit text')+'</button>';
+ var m=S.sendMode||'link',seg=[['link','Slides link'],['both','Link and text'],['text','Text only']].map(function(x){return'<button class="'+(m===x[0]?'on':'')+'" data-a="sendmode:'+x[0]+'">'+x[1]+'</button>'}).join('');
+ var ls=m==='text'?'':'<div class="note">'+(linkFresh()?'Link ready. It works for 45 days.':'A link is made when you send.')+'</div><div class="g2"><button data-a="mklink">'+(S.busy==='link'?'Making link...':(linkFresh()?'Make a new link':'Make link now'))+'</button>'+(linkFresh()?'<button data-a="copylink">Copy link</button>':'<span></span>')+'</div>';
+ var msg='<span class="fl">Send as</span><div class="g3" style="margin:0 0 8px">'+seg+'</div>'+ls+((op.edit&&m!=='link')?'<span class="fl">Message text (edit)</span><textarea data-out="1">'+esc(t)+'</textarea>'+(S.out!==null?'<button data-a="regen" class="sm">Regenerate (discard edits)</button>':''):'')+'<div class="bub" id="bub">'+bub(finalMsg())+'</div><div class="g2"><button data-a="copy">Copy</button><button data-a="wa" class="go">Open WhatsApp</button></div>'+(m!=='link'?'<button class="sm" data-a="tog:edit">'+(op.edit?'Hide text editor':'Edit text')+'</button>':'');
  var pdf='<span class="fl">PDF header line</span><input data-k="hdr" value="'+esc(S.hdr)+'"><button class="sm" data-a="tog:pdfp">'+(op.pdfp?'Hide preview':'Show preview')+'</button>'+(op.pdfp?'<div class="pdf">'+pdfH(P)+'</div>':'')+'<button data-a="pdf" style="margin-top:8px">'+(S.busy==='pdf'?'Creating PDF...':'Download PDF')+'</button>';
  var mail=F('To','<input data-k="email" value="'+esc(S.email)+'" type="email">')+F('Subject','<input data-k="subj" value="'+esc(S.subj)+'">')+F('Message (optional)','<textarea data-k="body" style="min-height:70px" placeholder="Default: Hi, please find your training plan attached.">'+esc(S.body||'')+'</textarea>')+'<label class="chip" style="display:inline-block;margin:8px 0"><input type="checkbox" data-k="cc"'+(S.cc?' checked':'')+'> Copy me</label><button data-a="mail" class="go">'+(S.busy==='mail'?'Sending...':'Send email with PDF')+'</button>';
  return banner()+acc('msg','Message',msg)+acc('sheet','Google Sheet',sheetBody())+acc('pdf','PDF',pdf)+acc('mail','Email the PDF',mail)}
 function pdfDoc(P){return'<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:11px;color:#111}table{border-collapse:collapse;width:100%;margin:4px 0 12px}td,th{border:1px solid #999;padding:4px;text-align:left;vertical-align:top}th{background:#eee}</style></head><body>'+pdfH(P)+'</body></html>'}
 function api(extra,light){if(!S.code)return Promise.reject(new Error('enter your access code on the Setup tab'));
  if(ENDPOINT.indexOf('PASTE_')===0)return Promise.reject(new Error('endpoint not set: add your Apps Script URL at the top of the code'));
- var body;if(light)body=Object.assign({token:S.code},extra);else{var P=plan();body=Object.assign({token:S.code,html:pdfDoc(P),name:S.name,phone:S.phone,email:S.email,plan:S.ptype+(P.race?'':', '+S.weeks.length+' week(s)'),message:(S.out!==null?S.out:msgText(P))},extra)}
+ var body;if(light)body=Object.assign({token:S.code},extra);else{var P=plan();body=Object.assign({token:S.code,html:pdfDoc(P),name:S.name,phone:S.phone,email:S.email,plan:S.ptype+(P.race?'':', '+S.weeks.length+' week(s)'),message:finalMsg()},extra)}
  return fetch(ENDPOINT,{method:'POST',body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error==='wrong access code'?'wrong access code. Check it on the Setup tab':(j.error||'failed'));return j})}
 function dl(b64,name){var bin=atob(b64),u=new Uint8Array(bin.length),i;for(i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 function render(){S.sel=Math.min(S.sel,6);var race=S.ptype==='Race day';if(race&&S.tab==='w')S.tab='s';
@@ -361,20 +382,23 @@ document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el
   if(d.s==='type'&&tg===s&&s.seq){s.seq=[mkStep(v)];if(v==='STRIDES')s.seq.push(mkStr());wcDefaults(s,v)}
   tg[d.s]=v;if(d.s!=='ovr')s.ovr=null}
  render()});
-document.addEventListener('input',function(e){if(e.target.dataset.out){S.out=e.target.value;$('bub').innerHTML=bub(S.out)}
+document.addEventListener('input',function(e){if(e.target.dataset.out){S.out=e.target.value;$('bub').innerHTML=bub(finalMsg())}
  if(e.target.id==='shq'){clearTimeout(window._sq);var q=e.target.value;window._sq=setTimeout(function(){api({action:'listSheets',q:q},true).then(function(j){S.found=j.sheets||[];$('shres').innerHTML=resHTML()}).catch(function(x){$('shres').innerHTML='<div class="note warn">'+esc(x.message)+'</div>'})},400)}});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b)return;act(b.dataset.a)});
 async function act(raw){var a=raw.split(':'),k=a[0],w=S.weeks[S.cur],j;
- if(['copy','wa','pdf','mail','copysheet','copyplain','addsheet'].indexOf(k)>-1&&!S.go){var ms=missing();if(ms.length){S.gate={a:raw,list:ms};render();return}}
+ if(['copy','wa','pdf','mail','copysheet','copyplain','addsheet','mklink'].indexOf(k)>-1&&!S.go){var ms=missing();if(ms.length){S.gate={a:raw,list:ms};render();return}}
  S.go=false;S.status='';S._shown='';
  if(k==='gatefix'){var g=S.gate.list[0];S.gate=null;S.tab=g.wi==null?'s':'w';if(g.wi!=null){S.cur=g.wi;S.sel=g.di}}
  else if(k==='gatego'){var pend=S.gate.a;S.gate=null;S.go=true;await act(pend);return}
- else if(k==='check'){S.chk='Checking...';api({action:'ping'},true).then(function(j){var f=j.folderOk?'Folder: '+j.folder+' ('+j.sheets+' Sheets inside)':'Folder: NOT FOUND, check FOLDER_ID in Script properties';S.chk='Page version: '+PAGE_VERSION+'\nScript version: '+j.version+((parseInt(String(j.version).replace(/\D/g,''))||0)<20?'  (older than this page needs: update Code.gs)':'  (OK, no script update needed for this page)')+'\nAccess code: OK\n'+f+'\nEmails left today: '+j.mailQuota;render()}).catch(function(x){S.chk='Page version: '+PAGE_VERSION+'\nCould not complete the check: '+x.message;render()})}
+ else if(k==='check'){S.chk='Checking...';api({action:'ping'},true).then(function(j){var f=j.folderOk?'Folder: '+j.folder+' ('+j.sheets+' Sheets inside)':'Folder: NOT FOUND, check FOLDER_ID in Script properties';S.chk='Page version: '+PAGE_VERSION+'\nScript version: '+j.version+((parseInt(String(j.version).replace(/\D/g,''))||0)<21?'  (older than this page needs: update Code.gs)':'  (OK, no script update needed for this page)')+'\nAccess code: OK\n'+f+'\nEmails left today: '+j.mailQuota;render()}).catch(function(x){S.chk='Page version: '+PAGE_VERSION+'\nCould not complete the check: '+x.message;render()})}
  else if(k==='tog'){S.open=S.open||{};S.open[a[1]]=!S.open[a[1]]}
  else if(k==='wcedit'){var a5=actOf(a[1],a[2]);a5.wcOpen=!a5.wcOpen}
  else if(k==='src'){var a7=actOf(a[1],a[2]);a7.seq[+a[3]].src=a[4]}
  else if(k==='blk'){var a6=actOf(a[1],a[2]);a6.seq[+a[3]].open=(a[4]==='1')}
  else if(k==='toastx'){$('toast').innerHTML=''}
+ else if(k==='sendmode'){S.sendMode=a[1]}
+ else if(k==='mklink'){if(S.busy)return;S.busy='link';S.status='Making the link...';render();try{await mkLink();S.status='Link ready. It works for 45 days.'}catch(x){S.status='Link failed: '+x.message}S.busy=null}
+ else if(k==='copylink'){try{await navigator.clipboard.writeText(S.slideUrl);S.status='Link copied.'}catch(x){S.status='Copy not available here.'}}
  else if(k==='tab')S.tab=a[1];else if(k==='ptype')S.ptype=a[1];else if(k==='dates')S.showDates=a[1]==='1';
  else if(k==='wk'){S.cur=+a[1];S.sel=0}
  else if(k==='sel')S.sel=(S.sel===+a[1])?-1:+a[1];
@@ -413,11 +437,17 @@ async function act(raw){var a=raw.split(':'),k=a[0],w=S.weeks[S.cur],j;
    S.busy='sheet';S.status=mkn?'Creating the Sheet...':'Adding to Google Sheet...';
    var pl={action:'addTab',channel:'Google Sheet',sheetId:mkn?'':S.sheet.id,title:tabTitle(),rows:rows,notify:!!S.notify,to:S.email,subj:'Your training plan'};
    if(mkn)pl.create={name:S.name,email:S.email,share:!!S.shareNew};
+   if(linkFresh())pl.link=S.slideUrl;
    api(pl).then(function(j){S.busy=null;S.lastAdd={key:key,at:new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
     if(j.id){S.sheet={id:j.id,name:j.name};try{localStorage.setItem('rp_sheet',JSON.stringify(S.sheet))}catch(x){}}S.mk=false;
     S.status=(j.created?'Created "'+j.name+'" and added tab "'+j.tab+'".':'Added to "'+j.name+'" as tab "'+j.tab+'".')+(j.shared==='silent'?' Shared with '+S.email+' (view only).':j.shared==='google'?' Google sent the invitation to '+S.email+', so no second email.':j.shared==='failed'?' Could not share it, please share it by hand.':'')+(j.mailed?' Email sent to '+S.email+'.':'');render()}).catch(function(x){S.busy=null;S.status='Sheet failed: '+x.message;render()})}}
- else if(k==='copy'){try{await navigator.clipboard.writeText(S.out!==null?S.out:msgText(plan()));S.status='Copied.'}catch(x){S.status='Copy not available here.'}}
- else if(k==='wa'){var n=(S.phone||'').replace(/\D/g,'');if(n.length===10)n='91'+n;if(n.length<8){S.status='Add a mobile number first.'}else{window.open('https://wa.me/'+n+'?text='+encodeURIComponent(S.out!==null?S.out:msgText(plan())),'_blank');S.status='WhatsApp opened. Logging...';api({action:'log',channel:'WhatsApp'}).then(function(){S.status='WhatsApp opened and logged to your Sheet.';render()}).catch(function(x){S.status='WhatsApp opened. Not logged: '+x.message;render()})}}
+ else if(k==='copy'){try{var tx=await outMsg();await navigator.clipboard.writeText(tx);S.status='Copied.'}catch(x){S.status='Could not copy: '+x.message}}
+ else if(k==='wa'){var n=(S.phone||'').replace(/\D/g,'');if(n.length===10)n='91'+n;
+  if(n.length<8){S.status='Add a mobile number first.'}
+  else{var win=needLink()?window.open('about:blank','_blank'):null;
+   try{var tx2=await outMsg(),u='https://wa.me/'+n+'?text='+encodeURIComponent(tx2);if(win)win.location.href=u;else window.open(u,'_blank');
+    S.status='WhatsApp opened. Logging...';api({action:'log',channel:'WhatsApp'}).then(function(){S.status='WhatsApp opened and logged to your Sheet.';render()}).catch(function(x){S.status='WhatsApp opened. Not logged: '+x.message;render()})}
+   catch(x){if(win)win.close();S.status='Could not make the link: '+x.message}}}
  else if(k==='pdf'){if(S.busy)return;S.busy='pdf';S.status='Creating PDF...';api({action:'pdf',channel:'PDF'}).then(function(j){S.busy=null;dl(j.b64,j.filename);S.status='PDF downloaded and logged.';render()}).catch(function(x){S.busy=null;S.status='PDF failed: '+x.message;render()})}
  else if(k==='mail'){if(S.busy)return;if(!S.email)S.status='Add an email address first.';else{var mk=S.email+'|'+hash(S.out!==null?S.out:msgText(plan()));
   if(S.lastMail&&S.lastMail.key===mk&&!confirm('This plan was already emailed to '+S.email+' at '+S.lastMail.at+'. Send it again?'))return;
