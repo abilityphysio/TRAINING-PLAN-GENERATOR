@@ -33,7 +33,7 @@ button{font-weight:600;cursor:pointer}button:disabled,input:disabled,select:disa
 <script>
 var $=function(i){return document.getElementById(i)};
 // ---- SETTINGS: paste these after deploying the Apps Script ----
-var PAGE_VERSION="v21";
+var PAGE_VERSION="v24";
 var VIEWER_BASE="https://abilityphysio.github.io/TRAINING-PLAN-GENERATOR/view.html";
 var ENDPOINT="https://script.google.com/macros/s/AKfycbyuL1XanKshcx7EqJu7HPHCsRZhMR_yV2S9x4-PP4y1I4VhUVVZ2oE7rbAHmSAHaoeQDA/exec";
 var DN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -55,8 +55,31 @@ function mkStep(t){var b;
  else if(t==='TEMPO RUN')b={meas:'T',reps:1,len:20,unit:'min',pace:'none',pc:'',rV:3,rU:'min',rT:'Jog',rp:'auto',rpc:'',src:'preset',pre:''};
  else b={len:5,unit:'km',pace:'none',pc:''};b.k='step';b.open=true;return b}
 function mkStr(){return{k:'str',len:'100|m',reps:6,rec:'eq',rT:'Walk',pace:'none',pc:'',open:true}}
-function mkA(t){var s;if(t==='RUN'){s=mkS('Run','');s.type='RUN';s.seq=[mkStep('RUN')]}else if(t==='WALK')s=mkS('Walk','');
- else return{SW:{t:'SW',focus:'FULL BODY'},RIDE:{t:'RIDE',type:'Easy',len:20,unit:'km'},SWIM:{t:'SWIM',len:1000,unit:'m'},NIL:{t:'NIL'}}[t];s.t=t;return s}
+function cp(x){return JSON.parse(JSON.stringify(x))}
+function rStep(reps,len,unit,inten,rV,rI){return{k:'step',open:true,reps:reps,len:len,unit:unit,inten:inten,ic:'',rV:rV||0,rI:rI||'v:22-25',rIc:''}}
+function sStep(reps,len,unit,inten,rest,note){return{k:'step',open:true,reps:reps,len:len,unit:unit,inten:inten,ic:'',rest:rest||0,note:note||''}}
+var PRE_RIDE={'Recovery spin':{'45 min easy':[rStep(1,45,'min','v:22-25')],'60 min easy':[rStep(1,60,'min','v:22-25')]},
+ 'Long aerobic ride':{'3 h steady':[rStep(1,180,'min','v:27.5-30.5')],'2.5 h steady + 3 x 20 min race effort':[rStep(1,150,'min','v:27.5-30.5'),rStep(3,20,'min','v:28-30',5)]},
+ 'Sweet spot intervals':{'3 x 15 min, 4 min easy':[rStep(3,15,'min','v:31-33',4)],'2 x 20 min, 4 min easy':[rStep(2,20,'min','v:31-33',4)]},
+ 'Threshold intervals':{'4 x 8 min, 3 min easy':[rStep(4,8,'min','v:34-36',3)]},
+ 'Brick (ride then run)':{'60 min steady + 15 min race effort':[rStep(1,60,'min','v:27.5-30.5'),rStep(1,15,'min','v:28-30')]}};
+var PRE_SWIM={'Threshold / CSS intervals':{'10 x 200 mtr, 15 s rest':[sStep(10,200,'m','p:110-122',15)],'20 x 100 mtr, 10 s rest':[sStep(20,100,'m','p:110-122',10)]},
+ 'Long aerobic / race pace':{'3 x 1000 mtr, 30 s rest':[sStep(3,1000,'m','p:115-126',30)],'4 x 800 mtr, 30 s rest':[sStep(4,800,'m','p:115-126',30)]},
+ 'Recovery / technique':{},
+ 'Speed (VO2) intervals':{'8 x 50 mtr drills + 12 x 50 mtr fast, 20 s rest':[sStep(8,50,'m','self',20,'drills'),sStep(12,50,'m','p:102-115',20)]}};
+function mkRide(){return{t:'RIDE',mode:'Ride',type:'Sweet spot intervals',pre:'',wu:true,wuV:10,wuI:'v:22-25',wuIc:'',cd:true,cdV:10,cdI:'v:22-25',cdIc:'',wcOpen:false,ovr:null,seq:[]}}
+function mkSwim(){return{t:'SWIM',mode:'Swim',type:'Threshold / CSS intervals',pre:'',wu:true,wuV:300,wuI:'p:120-137',wuIc:'',cd:true,cdV:200,cdI:'p:120-137',cdIc:'',wcOpen:false,ovr:null,seq:[]}}
+function wcDef2(s){s.wu=true;s.cd=true;s.wcOpen=false;if(s.t==='RIDE'){s.wuV=10;s.wuI='v:22-25';s.cdV=10;s.cdI='v:22-25'}else{s.wuV=300;s.wuI='p:120-137';s.cdV=200;s.cdI='p:120-137'}}
+function applyPre(s,name){var T=s.t==='RIDE'?PRE_RIDE:PRE_SWIM;s.pre=name;
+ if(!name){s.seq=[];return}
+ if(name==='Create own'){s.seq=[s.t==='RIDE'?rStep(1,45,'min','none'):sStep(1,200,'m',/Recovery/.test(s.type)?'self':'none',15)];return}
+ s.seq=cp((T[s.type]||{})[name]||[])}
+function brickRun(){var r=mkA('RUN'),b=r.seq[0];b.len=20;b.unit='min';b.pace='self';r.wu=false;r.cd=false;return r}
+function migrateRS(){try{(S.weeks||[]).forEach(function(w){w.days.forEach(function(d){['AM','PM'].forEach(function(sl){var arr=d[sl];if(!arr)return;arr.forEach(function(a,i){
+ if((a.t==='RIDE'||a.t==='SWIM')&&!a.seq){var n=a.t==='RIDE'?mkRide():mkSwim();n.pre='Create own';n.seq=[a.t==='RIDE'?rStep(1,+a.len||45,a.unit==='min'?'min':'km','none'):sStep(1,+a.len||200,a.unit==='min'?'min':'m','none',15)];arr[i]=n}})})})})}catch(e){}}
+function mkA(t){var s;if(t==='RIDE')return mkRide();if(t==='SWIM')return mkSwim();
+ if(t==='RUN'){s=mkS('Run','');s.type='RUN';s.seq=[mkStep('RUN')]}else if(t==='WALK')s=mkS('Walk','');
+ else return{SW:{t:'SW',focus:'FULL BODY'},NIL:{t:'NIL'}}[t];s.t=t;return s}
 function mkRace(){var r=mkA('RUN');r.len=10;r.oth=75;r.style='Even';return r}
 function newWeek(){return{days:DN.map(function(n){return{n:n,link:null,AM:[mkA('NIL')],PM:null}})}}
 var S;
@@ -137,9 +160,33 @@ function parts(s){var h=s.mode==='Walk'?'Walk':(NAME[s.type]||'Run'),lines=[],ne
   s.seq.forEach(function(b){if(b.k==='step'){var x0=stepInfo(s,b);if(x0.empty)return;k++;lines.push((ns>1?'Step '+k+': ':'')+x0.line)}else lines.push(strInfo(s,b).line)});
   net=netLine(totals(s,s!==S.race));if(str&&s.type!=='STRIDES')note='* Strides not included in net distance or time'}
  return{h:h,lines:lines,d:lines.join(' | '),net:net,note:note,wu:s.wu&&s.mode!=='Walk'?wcText(s,'wu','Warm up : '):'',cd:s.cd&&s.mode!=='Walk'?wcText(s,'cd','Cool down : '):''}}
-function ap(a){var t=a.t;if(t==='RUN'||t==='WALK')return parts(a);
+function irange(t,c,cu){if(!c)return null;if(c.indexOf('v:')===0){var a=c.slice(2).split('-');return{lo:+a[0],hi:+(a[1]||a[0])}}
+ if(c.indexOf('p:')===0){var b=c.slice(2).split('-');return{lo:+b[0]/60,hi:+(b[1]||b[0])/60}}
+ if(c==='custom'){if(t==='RIDE'){var q=String(cu||'').split('-').map(parseFloat);return q[0]>0?{lo:q[0],hi:q[1]>0?q[1]:q[0]}:null}return parseP(cu)}return null}
+function itxt(t,c,cu){if(!c||c==='none')return'';var ride=t==='RIDE';if(c==='self')return' at self select '+(ride?'speed':'pace');if(c.indexOf('r:')===0)return' at RPE '+c.slice(2)+'/10';var r=irange(t,c,cu);if(!r)return'';return ride?' at '+(r.lo===r.hi?r.lo:r.lo+'-'+r.hi)+' km/hr':' at '+fR(r)+'/100 mtr'}
+function rideSegTD(len,unit,r){var o={};if(unit==='min'){o.Tl=o.Th=len;if(r){o.Dl=len/60*r.lo;o.Dh=len/60*r.hi}}else{o.Dl=o.Dh=len;if(r){o.Tl=len/r.hi*60;o.Th=len/r.lo*60}}return o}
+function swimSegTD(len,unit,r){var o={};if(unit==='m'){var D=len/1000;o.Dl=o.Dh=D;if(r){o.Tl=len/100*r.lo;o.Th=len/100*r.hi}}else{o.Tl=o.Th=len;if(r){o.Dl=len/r.hi*100/1000;o.Dh=len/r.lo*100/1000}}return o}
+function totals2(s){var T={Dl:0,Dh:0,Tl:0,Th:0,d:1,t:1},ride=s.t==='RIDE',sg=ride?rideSegTD:swimSegTD;
+ function add(x,n){n=n||1;if(x.Dl==null)T.d=0;else{T.Dl+=n*x.Dl;T.Dh+=n*x.Dh}if(x.Tl==null)T.t=0;else{T.Tl+=n*x.Tl;T.Th+=n*x.Th}}
+ if(s.wu)add(sg(+s.wuV||0,ride?'min':'m',irange(s.t,s.wuI,s.wuIc)));
+ if(s.cd)add(sg(+s.cdV||0,ride?'min':'m',irange(s.t,s.cdI,s.cdIc)));
+ s.seq.forEach(function(b){if(!(+b.len>0))return;var n=Math.max(1,Math.round(+b.reps||1));add(sg(+b.len,b.unit,irange(s.t,b.inten,b.ic)),n);
+  if(ride&&n>1&&+b.rV>0)add(rideSegTD(+b.rV,'min',irange('RIDE',b.rI,b.rIc)),n);
+  if(!ride&&n>1&&+b.rest>0){var rs=+b.rest/60*n;T.Tl+=rs;T.Th+=rs}});
+ return T}
+function netLine2(s,T){var x=dtLine(T);if(T.d&&T.t){if(s.t==='RIDE'){var a=T.Dl/(T.Th/60),b=T.Dh/(T.Tl/60);x+=', avg speed '+(Math.abs(a-b)<0.05?+a.toFixed(1):+a.toFixed(1)+'-'+ +b.toFixed(1))+' km/hr'}else{var lo=T.Tl/(T.Dh*10),hi=T.Th/(T.Dl*10);x+=', avg pace '+(Math.abs(lo-hi)<1e-6?mm(lo):mm(lo)+'-'+mm(hi))+'/100 mtr'}}return x}
+function wcText2(s,k,pre){return pre+s[k+'V']+' '+(s.t==='RIDE'?'min':'mtr')+itxt(s.t,s[k+'I'],s[k+'Ic'])}
+function stepLine2(s,b,k,ns){var ride=s.t==='RIDE',n=Math.max(1,Math.round(+b.reps||1)),u=ride?b.unit:uL(b.unit),tx=(n>1?n+' x ':'')+b.len+' '+u+itxt(s.t,b.inten,b.ic);
+ if(ride&&n>1&&+b.rV>0)tx+=', rec '+b.rV+' min easy'+itxt('RIDE',b.rI,b.rIc);
+ if(!ride&&n>1&&+b.rest>0)tx+=', rest '+b.rest+' sec';
+ if(!ride&&b.note)tx+=' ('+b.note+')';
+ return(ns>1?'Step '+k+': ':'')+tx}
+function parts2(s){var ride=s.t==='RIDE',lines=[],ns=s.seq.filter(function(b){return+b.len>0}).length,k=0;
+ s.seq.forEach(function(b){if(!(+b.len>0))return;k++;lines.push(stepLine2(s,b,k,ns))});
+ return{h:(ride?'Ride, ':'Swim, ')+s.type,lines:lines,d:lines.join(' | '),net:netLine2(s,totals2(s)),note:'',wu:s.wu?wcText2(s,'wu','Warm up : '):'',cd:s.cd?wcText2(s,'cd','Cool down : '):''}}
+function ap(a){var t=a.t;if(t==='RUN'||t==='WALK')return parts(a);if(t==='RIDE'||t==='SWIM')return parts2(a);
  if(t==='SW')return{h:'SW',lines:[a.focus],d:a.focus,wu:'',cd:'',net:'',note:''};
- var x=a.len+' '+uL(a.unit);if(t==='RIDE')return{h:'Ride, '+a.type,lines:[x],d:x,wu:'',cd:'',net:'',note:''};return{h:'Swim',lines:[x],d:x,wu:'',cd:'',net:'',note:''}}
+ var x='';return{h:t,lines:[],d:'',wu:'',cd:'',net:'',note:''}}
 function slotT(s){return s?s.filter(function(a){return a.t!=='NIL'}).map(function(a){var p=ap(a);return p.h+': '+(a.ovr!=null?a.ovr:p.d).slice(0,30)}).join(' + '):''}
 function raceP(){var s=S.race,D=s.len,T=s.oth,neg=s.style==='Negative',avg=T/D,sp=[],n=Math.ceil(D),cum=0,i,p=parts(s),L=[];
  for(i=1;i<=n;i++){var len=Math.min(1,D-(i-1)),q=avg+(neg?(i<=n/2?1:-1)*5/60:0);cum+=len*q;sp.push([len<1?Math.round(len*1000)+' m':'KM '+i,mm(len*q),hms(cum)])}
@@ -158,12 +205,12 @@ function msgText(P){var L=['Hi, here is your '+(P.race?'race plan':'plan')+':','
    L.push('*'+r.label+'*');var last='';
    r.acts.forEach(function(a){if(a.sl!==last){if(last)L.push('');L.push('```'+a.sl+' SESSION```');last=a.sl}else L.push('');
     L.push('_'+a.lab+': '+a.name+'_');if(a.wu)L.push(a.wu);a.lines.forEach(function(x){L.push(x)});if(a.cd)L.push(a.cd);if(a.net)L.push('Net: '+a.net);if(a.note)L.push(a.note)});
-   });L.push('')});return L.join('\n').trim()}
+   });L.push('');if(S.sumOn!==false){var wsl=weekSumLines(P.indexOf(w));if(wsl.length){wsl.forEach(function(x){L.push(x)});L.push('')}}});return L.join('\n').trim()}
 function pdfH(P){var h='<div style="font-size:22px;font-weight:700;color:#111;margin:0 0 4px">'+esc(S.hdr)+'</div><div style="font-size:16px;font-weight:600;margin:2px 0 8px">Training plan'+'</div>';
  if(P.race){h+='<b>'+esc(P.title)+'</b><p><i>'+esc(P.head)+'</i><br>'+(P.wu?esc(P.wu)+'<br>':'')+P.plan.map(esc).join('<br>')+(P.cd?'<br>'+esc(P.cd):'')+(P.net?'<br>'+esc('Net: '+P.net):'')+(P.note?'<br>'+esc(P.note):'')+'<br>'+P.lines.map(esc).join('<br>')+'</p><table><tr><th>KM</th><th>Split</th><th>Total</th></tr>'+P.splits.map(function(r){return'<tr><td>'+r.join('</td><td>')+'</td></tr>'}).join('')+'</table>';return h}
  if(startLine())h+='<p><b>'+esc(startLine())+'</b></p>';
  P.forEach(function(w){if(w.same){h+='<b>'+w.title+'</b><p>Repeat Week '+w.same+' as it is (same sessions on the same days).</p>';return}h+='<b>'+w.title+'</b><table><tr><th>Day</th><th>Session</th><th>Details</th></tr>'+w.rows.map(function(r){if(!r.acts.length)return'<tr><td>'+esc(r.label)+'</td><td colspan="2">NIL</td></tr>';
-  return r.acts.map(function(a,i){return'<tr><td>'+(i?'':esc(r.label))+'</td><td>'+'<b>'+a.sl+' SESSION</b><br><i>'+esc(a.lab+': '+a.name)+'</i></td><td>'+(a.wu?esc(a.wu)+'<br>':'')+a.lines.map(esc).join('<br>')+(a.cd?'<br>'+esc(a.cd):'')+(a.net?'<br>'+esc('Net: '+a.net):'')+(a.note?'<br>'+esc(a.note):'')+'</td></tr>'}).join('')}).join('')+'</table>'});return h}
+  return r.acts.map(function(a,i){return'<tr><td>'+(i?'':esc(r.label))+'</td><td>'+'<b>'+a.sl+' SESSION</b><br><i>'+esc(a.lab+': '+a.name)+'</i></td><td>'+(a.wu?esc(a.wu)+'<br>':'')+a.lines.map(esc).join('<br>')+(a.cd?'<br>'+esc(a.cd):'')+(a.net?'<br>'+esc('Net: '+a.net):'')+(a.note?'<br>'+esc(a.note):'')+'</td></tr>'}).join('')}).join('')+'</table>'+(S.sumOn!==false?sumHTML(P.indexOf(w)):'')});return h}
 function bub(t){return esc(t).replace(/```([^`]+)```/g,'<code>$1</code>').replace(/\*([^*\n]+)\*/g,'<strong>$1</strong>').replace(/_([^_\n]+)_/g,'<em>$1</em>').replace(/\n/g,'<br>')}
 function opt(arr,v){return arr.map(function(x){var a=Array.isArray(x)?x:[x,x];return'<option value="'+a[0]+'"'+(String(a[0])===String(v)?' selected':'')+'>'+a[1]+'</option>'}).join('')}
 function F(l,h){return'<div><span class="fl">'+l+'</span>'+h+'</div>'}
@@ -216,7 +263,7 @@ function wcBlock(s){if(s.wcOpen&&!DIS)return wcHTML(s)+'<button class="sm" data-
 function blkBtn(i,open,lab){return'<button class="sm" data-a="blk:'+CXS.sl+':'+CXS.i+':'+i+':'+(open?'1':'0')+'">'+lab+'</button>'}
 function srcBar(b,i){return'<div class="g2" style="margin:6px 0">'+['preset','custom'].map(function(k){return'<button class="'+((b.src||'custom')===k?'on':'')+'" data-a="src:'+CXS.sl+':'+CXS.i+':'+i+':'+k+'"'+(DIS?' disabled':'')+'>'+(k==='preset'?'Use preset':'Create own')+'</button>'}).join('')+'</div>'}
 function stepEd(s,b,i,sn,race){var t=s.type,n=Math.max(1,Math.round(+b.reps||1)),x=stepInfo(s,b),multi=(t==='RUN-WALK'||t==='INTERVAL RUN'||t==='TEMPO RUN'),head='Step '+sn+(multi?' <span class="ab">'+abbrOf(s,b)+'</span>':'');
- var miss=(b.pace==='none'&&!x.empty)?' <span class="warn">run pace missing</span>':'';
+ var miss=(b.pace==='none'&&!x.empty)?' <span class="warn">pace missing</span>':'';
  if(b.open===false)return'<div class="ac" style="margin:6px 0"><button class="row sum" data-a="blk:'+CXS.sl+':'+CXS.i+':'+i+':1"'+(DIS?' disabled':'')+'><span><b>'+head+'</b><small>'+esc(x.empty?'no length, left out of the output':x.line)+miss+'</small></span><span class="ab">Edit</span></button></div>';
  CY=' data-bk="'+i+'"';var h='<div class="ac" style="margin:6px 0"><span class="fl">'+head+'</span>',src=b.src||'custom',sh=!multi||src==='custom'||!!b.pre;
  if(t==='RUN-WALK'){var dm=b.seg==='Distance',o=segOpts2(dm);
@@ -253,11 +300,36 @@ function ed(s,race){var walk=s.mode==='Walk',h='';
  var inf=info(s);if(inf)h+='<div class="note'+(/Check|Cannot/.test(inf)?' warn':'')+'"><b>'+inf+'</b></div>';
  if(!race)h+=F('Wording (editable)','<input data-s="ovr"'+CX+DIS+' value="'+esc(s.ovr!=null?s.ovr:parts(s).d)+'">')+(DIS?'':'<button data-a="rst:'+CXS.sl+':'+CXS.i+'" class="sm">Reset wording</button>');
  return h}
+var RIDE_V=['22-25','27.5-30.5','28-30','30.5-33.5','31-33','33.5-36.5','34-36','36.5-40'],SWIM_P=[[120,137],[115,132],[115,126],[110,125],[110,122],[102,117],[102,115]],RPES=['1','2','3','4','5','6','7','8','9','10','3-4','4-5','5-6','6-7','7-8','8-9'];
+function gss(k,groups,v){return'<select data-s="'+k+'"'+CX+CY+DIS+'>'+groups.map(function(g){return g[0]?'<optgroup label="'+g[0]+'">'+opt(g[1],v)+'</optgroup>':opt(g[1],v)}).join('')+'</select>'}
+function intGroups(ride){var sp=ride?RIDE_V.map(function(r){return['v:'+r,r+' km/hr']}):SWIM_P.map(function(p){return['p:'+p[0]+'-'+p[1],mm(p[0]/60)+'-'+mm(p[1]/60)+'/100 mtr']});
+ return[['',[['none',ride?'No speed':'No pace'],['self','Self Select']]],[ride?'Speed (km/hr)':'Pace per 100 mtr',sp],['RPE (0-10)',RPES.map(function(r){return['r:'+r,'RPE '+r+'/10']})],['',[['custom','Custom']]]]}
+function intSel(s,b,f,cf){var ride=s.t==='RIDE';return gss(f,intGroups(ride),b[f])+(b[f]==='custom'?si(cf,b[cf]||'',0,'placeholder="'+(ride?'28-30':'1:50-2:02')+'"'):'')}
+function wcLine2(s){return(s.wu?wcText2(s,'wu','Warm-up '):'Warm-up off')+' | '+(s.cd?wcText2(s,'cd','Cool-down '):'Cool-down off')}
+function wcHTML2(s){var ride=s.t==='RIDE';function col(k,lab){return'<div><label><input type="checkbox" data-s="'+k+'"'+CX+DIS+(s[k]?' checked':'')+'> '+lab+'</label><div style="margin-top:4px">'+si(k+'V',s[k+'V'],1)+'</div><div style="margin-top:4px">'+gss(k+'I',intGroups(ride),s[k+'I'])+(s[k+'I']==='custom'?si(k+'Ic',s[k+'Ic']||'',0,'placeholder="'+(ride?'22-25':'2:00-2:17')+'"'):'')+'</div></div>'}
+ return'<div class="g2">'+col('wu','Warm-up')+col('cd','Cool-down')+'</div><div class="note">'+(ride?'minutes':'metres')+', then speed, pace or RPE</div>'}
+function wcBlock2(s){if(s.wcOpen&&!DIS)return wcHTML2(s)+'<button class="sm" data-a="wcedit:'+CXS.sl+':'+CXS.i+'">Done</button>';
+ return'<button class="row sum" data-a="wcedit:'+CXS.sl+':'+CXS.i+'"'+(DIS?' disabled':'')+'><span>'+esc(wcLine2(s))+'</span><span class="ab">Edit</span></button>'}
+function rsStepEd(s,b,i,sn){var ride=s.t==='RIDE',ok=+b.len>0,line=ok?stepLine2(s,b,sn,1):'no length, left out of the output',miss=(ok&&(!b.inten||b.inten==='none'))?' <span class="warn">pace missing</span>':'';
+ if(b.open===false)return'<div class="ac" style="margin:6px 0"><button class="row sum" data-a="blk:'+CXS.sl+':'+CXS.i+':'+i+':1"'+(DIS?' disabled':'')+'><span><b>Step '+sn+'</b><small>'+esc(line)+miss+'</small></span><span class="ab">Edit</span></button></div>';
+ CY=' data-bk="'+i+'"';var h='<div class="ac" style="margin:6px 0"><span class="fl">Step '+sn+'</span><div class="g3">'+F('Reps (x)',si('reps',b.reps,1))+F('Length',si('len',b.len,1))+F('Unit',ss('unit',ride?[['min','min'],['km','km']]:[['m','mtr'],['min','min']],b.unit))+'</div>'+F(ride?'Speed or RPE':'Pace or RPE',intSel(s,b,'inten','ic'));
+ if((+b.reps||1)>1)h+=ride?'<div class="g2">'+F('Easy spin (min)',si('rV',b.rV,1))+F('Easy spin speed or RPE',intSel(s,b,'rI','rIc'))+'</div>':'<div class="g2">'+F('Rest (sec)',si('rest',b.rest,1))+'<span></span></div>';
+ if(!ride)h+=F('Note (optional)',si('note',b.note||'',0,'placeholder="e.g. with pull buoy and paddles"'));
+ var T=totals2({t:s.t,wu:false,cd:false,seq:[b]}),o=dtLine(T);h+='<div class="note"><b>'+(ok?'Outcome: '+(o||'add a speed or pace to see the time'):'Add a length. A step with no length is left out of the output.')+'</b></div>'+((ok&&(!b.inten||b.inten==='none'))?'<div class="note warn">Choose a '+(ride?'speed':'pace')+', RPE or Self Select.</div>':'');
+ CY='';h+=(DIS?'':blkBtn(i,false,'Done')+(sn>1?rmBtn(i,'Remove Step '+sn):''));return h+'</div>'}
+function rsEd(s){var ride=s.t==='RIDE',P=ride?PRE_RIDE:PRE_SWIM,h=F(ride?'Ride type':'Swim type',ss('type',Object.keys(P).map(function(k){return[k,k]}),s.type));
+ var pl=['Create own'].concat(Object.keys(P[s.type]||{}));
+ h+=F('Preset','<select data-apre="1"'+CX+DIS+'>'+opt([['','Choose a preset...']].concat(pl.map(function(x){return[x,x]})),s.pre||'')+'</select>');
+ h+=wcBlock2(s);
+ var sn=0;s.seq.forEach(function(b,i){sn++;h+=rsStepEd(s,b,i,sn)});CY='';
+ if(s.seq.length&&s.seq.length<3&&!DIS)h+='<button class="sm" data-a="addstep:'+CXS.sl+':'+CXS.i+'">+ Add Step '+(s.seq.length+1)+'</button>';
+ if(ride&&/^Brick/.test(s.type))h+='<div class="note">Brick: picking a preset adds a RUN activity straight after the ride. Its length can be edited.</div>';
+ if(s.seq.length){var T=totals2(s),n=netLine2(s,T);if(n)h+='<div class="note"><b>Outcome: '+esc(n)+'</b></div>'}
+ return h}
 function actEd(sl,i,a,lk){CX=' data-sl="'+sl+'" data-i="'+i+'"';CY='';DIS=lk?' disabled':'';CXS={sl:sl,i:i};var t=a.t,h='<div class="ac"><div class="hd2"><b>'+sl+(i?' \u00b7 '+(i+1):'')+'</b><select data-lab="1"'+CX+DIS+'>'+opt(LB,t)+'</select></div>';
  if(t==='RUN'||t==='WALK')h+=ed(a,false);
  else if(t==='SW')h+=ss('focus',SWF,a.focus);
- else if(t==='RIDE')h+='<div class="g3" style="margin-bottom:0">'+ss('type',['Easy','Endurance','Tempo','Interval','Long'],a.type)+si('len',a.len,1)+ss('unit',['km','min'],a.unit)+'</div>';
- else if(t==='SWIM')h+='<div class="g2" style="margin-bottom:0">'+si('len',a.len,1)+ss('unit',[['m','mtr'],['min','min']],a.unit)+'</div>';
+ else if(t==='RIDE'||t==='SWIM')h+=rsEd(a);
  if(i===1&&!lk)h+='<button class="sm" data-a="rmact:'+sl+'">Remove this activity</button>';
  CX='';CY='';DIS='';return h+'</div>'}
 function setupT(){var race=S.ptype==='Race day',inFrame=window.top!==window;CX='';CY='';DIS='';CXS={sl:'',i:0};
@@ -275,11 +347,12 @@ function dayEditor(w,d,lk,e){var h='<div class="cd" style="margin:0 0 8px;border
  return h+'</div>'}
 function weeksT(){var w=S.weeks[S.cur],mp=missing(),h='<div class="tabs">';
  S.weeks.forEach(function(x,i){h+='<button data-a="wk:'+i+'" class="'+(i===S.cur?'on':'')+'">Week '+(i+1)+'</button>'});if(S.weeks.length<3)h+='<button data-a="addwk">+ Week</button>';h+='</div>';
- w.days.forEach(function(x,i){var e2=eff(S.cur,i),am=slotT(e2.AM),pm=slotT(e2.PM);h+='<button data-a="sel:'+i+'" class="row'+(i===S.sel?' on':'')+'"><b>'+esc(lab(S.cur,x.n))+'</b>'+(x.link!==null?' &nbsp;copy of '+w.days[x.link].n+' (locked)':'')+(mp.some(function(q){return q.wi===S.cur&&q.di===i})?' <span class="warn">run pace missing</span>':'')+'<div class="note" style="margin:0;color:inherit">AM: '+esc(am||'NIL')+(e2.PM?' | PM: '+esc(pm||'NIL'):'')+'</div></button>';if(i===S.sel)h+=dayEditor(w,x,x.link!==null,e2)});
+ var sm=weekSummary(S.cur);if(!sm.empty)h+=acc('wsum','Week '+(S.cur+1)+' summary'+(sm.net!=='-'?': net '+sm.net:''),sumBody(sm));
+ w.days.forEach(function(x,i){var e2=eff(S.cur,i),am=slotT(e2.AM),pm=slotT(e2.PM);h+='<button data-a="sel:'+i+'" class="row'+(i===S.sel?' on':'')+'"><b>'+esc(lab(S.cur,x.n))+'</b>'+(x.link!==null?' &nbsp;copy of '+w.days[x.link].n+' (locked)':'')+(mp.some(function(q){return q.wi===S.cur&&q.di===i})?' <span class="warn">pace missing</span>':'')+'<div class="note" style="margin:0;color:inherit">AM: '+esc(am||'NIL')+(e2.PM?' | PM: '+esc(pm||'NIL'):'')+'</div></button>';if(i===S.sel)h+=dayEditor(w,x,x.link!==null,e2)});
  h+=acc('weeks','Copy and build weeks',F('When copying, change distances by','<select data-k="prog" data-n="1">'+opt([[0,'No change'],[0.05,'+5%'],[0.1,'+10%']],S.prog)+'</select>')+'<div class="g2"><button data-a="cpn"'+(S.cur>=2?' disabled':'')+'>Copy to Week '+(S.cur+2)+'</button><button data-a="cpa"'+(S.cur>=2?' disabled':'')+'>Copy to all later</button><button data-a="nb"'+(S.weeks.length>=3?' disabled':'')+'>New blank week</button><button data-a="rm"'+(S.weeks.length<=1?' disabled':'')+'>Remove Week '+(S.cur+1)+'</button></div>');
  return h}
 function logRow(ch){var d=new Date(),P=plan();return[['Logged at',d.toDateString()+', '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})],['Client',S.name||'(name)'],['Mobile',S.phone||'-'],['Email',S.email||'-'],['Plan',S.ptype+(P.race?'':', '+S.weeks.length+' week(s)')],['Channel',ch],['Message',msgText(P).replace(/\n/g,' ').slice(0,70)+'...']]}
-function loadPersist(){S.gate=null;S.go=false;if(!S.sendMode)S.sendMode='link';S.mk=false;if(S.shareNew===undefined)S.shareNew=true;S.busy=null;S._shown='';if(!S.open)S.open={msg:true};try{S.code=localStorage.getItem('rp_code')||'';var sh=localStorage.getItem('rp_sheet');S.sheet=sh?JSON.parse(sh):null}catch(e){S.code=S.code||'';S.sheet=S.sheet||null}}
+function loadPersist(){S.gate=null;S.go=false;migrateRS();if(S.sumOn===undefined)S.sumOn=true;if(!S.sendMode)S.sendMode='link';S.mk=false;if(S.shareNew===undefined)S.shareNew=true;S.busy=null;S._shown='';if(!S.open)S.open={msg:true};try{S.code=localStorage.getItem('rp_code')||'';var sh=localStorage.getItem('rp_sheet');S.sheet=sh?JSON.parse(sh):null}catch(e){S.code=S.code||'';S.sheet=S.sheet||null}}
 function dOf(wi,day){if(!S.start)return null;var p=S.start.split('-'),b=new Date(+p[0],+p[1]-1,+p[2]);return new Date(b.getFullYear(),b.getMonth(),b.getDate()-((b.getDay()+6)%7)+7*wi+DN.indexOf(day))}
 function fD(d){return d.getDate()+' '+MN[d.getMonth()]}
 function tabTitle(){var P=plan(),n=new Date();if(P.race||!S.start)return(P.race?'Race day ':'Plan ')+fD(n)+' '+n.getFullYear();var p=S.start.split('-'),b=new Date(+p[0],+p[1]-1,+p[2]),e=dOf(S.weeks.length-1,'Sun');return fD(b)+(b.getFullYear()!==e.getFullYear()?' '+b.getFullYear():'')+' - '+fD(e)+' '+e.getFullYear()}
@@ -289,7 +362,9 @@ function sheetRows(P,tsv){var R=[SH.slice()],j=tsv?' | ':'\n';
  if(P.race){R.push(['','','Race',P.head,cln(P.wu,'Warm up : '),P.plan.join(j),cln(P.cd,'Cool down : '),P.net||'',[P.note?P.note.replace(/^\* /,''):''].concat(P.lines).filter(Boolean).join(' ')]);P.splits.forEach(function(r){R.push(['','','Race','Split '+r[0],'',r[1]+' (total '+r[2]+')','','',''])});return R}
  P.forEach(function(w,wi){w.rows.forEach(function(r){var day=DN[r.di],dt=dOf(wi,day),ds=dt?fD(dt):'Week '+(wi+1);
   if(!r.acts.length)R.push([ds,day,'','NIL','','','','','']);
-  else r.acts.forEach(function(a){var m=/Activity (\d+) of (\d+)/.exec(a.lab||'');R.push([ds,day,a.sl,a.name+(m?' ('+m[1]+' of '+m[2]+')':''),cln(a.wu,'Warm up : '),a.lines.join(j),cln(a.cd,'Cool down : '),a.net||'',a.note?a.note.replace(/^\* /,''):''])})})});return R}
+  else r.acts.forEach(function(a){var m=/Activity (\d+) of (\d+)/.exec(a.lab||'');R.push([ds,day,a.sl,a.name+(m?' ('+m[1]+' of '+m[2]+')':''),cln(a.wu,'Warm up : '),a.lines.join(j),cln(a.cd,'Cool down : '),a.net||'',a.note?a.note.replace(/^\* /,''):''])})})
+ if(S.sumOn!==false)sumRows(wi).forEach(function(x){R.push(x)});
+});return R}
 function toTSV(R){return R.map(function(r){return r.map(function(c){return String(c==null?'':c).replace(/[\t\r\n]+/g,' ').replace(/"/g,"'")}).join('\t')}).join('\n')}
 function plainText(){var t=S.out!==null?S.out:msgText(plan());return t.replace(/```/g,'').replace(/\*([^*\n]+)\*/g,'$1').replace(/_([^_\n]+)_/g,'$1').replace(/^\* /gm,'')}
 function resHTML(){var f=S.found||[];if(!f.length)return'<div class="note">Type to search, or show all.</div><button class="sm" data-a="listall">Show all Sheets</button>';return f.map(function(x,i){return'<button class="row" data-a="pickSheet:'+i+'">'+esc(x.name)+'</button>'}).join('')}
@@ -300,17 +375,42 @@ function sheetBody(){return'<div class="note">Tab title: <b>'+esc(tabTitle())+'<
  (S.sheet?'<div class="note">Selected: <b>'+esc(S.sheet.name)+'</b></div><button class="sm" data-a="changeSheet">Change Sheet</button>':(S.mk?mkPanel():'<input id="shq" placeholder="Search client Sheets" autocomplete="off"><div id="shres">'+resHTML()+'</div><button class="sm" data-a="mknew">No Sheet yet? Create one</button>'))+
  '<label class="chip" style="display:inline-block;margin:8px 0"><input type="checkbox" data-k="notify"'+(S.notify?' checked':'')+'> Email the client a link to the updated plan</label><div class="note">Sends the client an email with a link to the new tab. Google does not tell them about changes by itself.</div><button data-a="addsheet" class="go">'+(S.busy==='sheet'?'Working...':(S.mk&&!S.sheet?'Create Sheet and add plan':'Add to Google Sheet'))+'</button>'}
 function missing(){var m=[];
- function chk(s,lab,wi,di){if(s.t!=='RUN')return;var k=0;
+ function chk(s,lab,wi,di){if(s.t==='RIDE'||s.t==='SWIM'){var k2=0;s.seq.forEach(function(b){if(!(+b.len>0))return;k2++;if(!b.inten||b.inten==='none')m.push({label:lab+' Step '+k2+(s.t==='RIDE'?' speed or RPE':' pace or RPE'),wi:wi,di:di})});return}
+ if(s.t!=='RUN')return;var k=0;
   s.seq.forEach(function(b){if(b.k==='step'){k++;if(stepInfo(s,b).empty)return;if(b.pace==='none')m.push({label:lab+' Step '+k+' run pace',wi:wi,di:di})}
    else if(s.type==='STRIDES'&&b.pace==='none')m.push({label:lab+' stride pace',wi:wi,di:di})})}
  if(S.ptype==='Race day')chk(S.race,'Race:',null,null);
  else S.weeks.forEach(function(w,wi){w.days.forEach(function(d,di){if(d.link!==null)return;['AM','PM'].forEach(function(sl){(d[sl]||[]).forEach(function(a,i){chk(a,lab(wi,d.n)+' '+sl+(d[sl].length>1?' Activity '+(i+1):'')+':',wi,di)})})})});
  return m}
-function gateHTML(){if(!S.gate)return'';return'<div class="ov"><div class="gs"><b>Run pace not selected</b><div class="note" style="margin:6px 0 10px">Choose a pace, or Self Select, for:</div>'+S.gate.list.slice(0,8).map(function(q){return'<div class="note">'+esc(q.label)+'</div>'}).join('')+(S.gate.list.length>8?'<div class="note">and '+(S.gate.list.length-8)+' more</div>':'')+'<div class="g2" style="margin-top:12px"><button class="go" data-a="gatefix">Go back and fix</button><button data-a="gatego">Continue anyway</button></div></div></div>'}
-function banner(){var m=missing();if(!m.length)return'';return'<div class="cd" style="border-color:var(--wn)"><b class="warn">Run pace not selected</b><div class="note">'+m.slice(0,6).map(function(q){return esc(q.label)}).join('<br>')+(m.length>6?'<br>and '+(m.length-6)+' more':'')+'</div><div class="note">Choose a pace or Self Select before sending. You will be asked again if you try to send.</div></div>'}
+function gateHTML(){if(!S.gate)return'';return'<div class="ov"><div class="gs"><b>Pace, speed or RPE not selected</b><div class="note" style="margin:6px 0 10px">Choose a pace, speed, RPE or Self Select for:</div>'+S.gate.list.slice(0,8).map(function(q){return'<div class="note">'+esc(q.label)+'</div>'}).join('')+(S.gate.list.length>8?'<div class="note">and '+(S.gate.list.length-8)+' more</div>':'')+'<div class="g2" style="margin-top:12px"><button class="go" data-a="gatefix">Go back and fix</button><button data-a="gatego">Continue anyway</button></div></div></div>'}
+function banner(){var m=missing();if(!m.length)return'';return'<div class="cd" style="border-color:var(--wn)"><b class="warn">Pace, speed or RPE not selected</b><div class="note">'+m.slice(0,6).map(function(q){return esc(q.label)}).join('<br>')+(m.length>6?'<br>and '+(m.length-6)+' more':'')+'</div><div class="note">Choose a pace or Self Select before sending. You will be asked again if you try to send.</div></div>'}
 function hash(s){var h=0,i;for(i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h}
 function showToast(m){var k=/failed|wrong|could not|cannot|not found|enter your|add the|add an|choose|not set|invalid/i.test(m)?'err':(/\.\.\.$/.test(m)?'wait':'ok'),el=$('toast');el.innerHTML='<div class="tb '+k+'" data-a="toastx">'+esc(m)+'</div>';clearTimeout(window._tt);if(k!=='wait')window._tt=setTimeout(function(){el.innerHTML=''},k==='err'?7000:3500)}
 function acc(key,title,body){var o=!!(S.open&&S.open[key]);return'<div class="cd"><button class="acc" data-a="tog:'+key+'">'+title+'<span>'+(o?'\u25B2':'\u25BC')+'</span></button>'+(o?'<div style="margin-top:10px">'+body+'</div>':'')+'</div>'}
+function actTD(a){var t=a.t,r;
+ if(t==='RUN')return totals(a,true);
+ if(t==='RIDE'||t==='SWIM')return totals2(a);
+ if(t==='WALK'){r=prng(a.pace,a.pc);var o=segTD(+a.len||0,a.unit,r);return{Dl:o.Dl,Dh:o.Dh,Tl:o.Tl,Th:o.Th,d:o.Dl!=null,t:o.Tl!=null}}
+ return null}
+function weekSumRaw(wi){var K={run:{n:0,dl:0,dh:0,tl:0,th:0,dm:0,tm:0},walk:{n:0,dl:0,dh:0,tl:0,th:0,dm:0,tm:0},swim:{n:0,dl:0,dh:0,tl:0,th:0,dm:0,tm:0},ride:{n:0,dl:0,dh:0,tl:0,th:0,dm:0,tm:0},sw:0};
+ S.weeks[wi].days.forEach(function(d,i){var e=eff(wi,i);['AM','PM'].forEach(function(sl){(e[sl]||[]).forEach(function(a){
+  if(a.t==='SW'){K.sw++;return}var k={RUN:'run',WALK:'walk',SWIM:'swim',RIDE:'ride'}[a.t];if(!k)return;var x=actTD(a),c=K[k];c.n++;
+  if(x.d){c.dl+=x.Dl;c.dh+=x.Dh}else c.dm++;if(x.t){c.tl+=x.Tl;c.th+=x.Th}else c.tm++})})});return K}
+function fmtKm(lo,hi){var a=+lo.toFixed(1),b=+hi.toFixed(1);return(a===b?a:a+'-'+b)+' km'}
+function fm1(m){var t=Math.round(m),h=Math.floor(t/60),r=t%60;return h?(h+' h'+(r?' '+r+' min':'')):(r+' min')}
+function fmtTm(lo,hi){var a=fm1(lo),b=fm1(hi);return a===b?a:a+' - '+b}
+function weekSummary(wi){var K=weekSumRaw(wi),rows=[],notes=[],star=false,nl=0,nh=0,names={run:'Run',walk:'Walk',swim:'Swim',ride:'Ride'};
+ ['run','walk','swim','ride'].forEach(function(k){var c=K[k];if(!c.n)return;var hasD=c.dh>0||c.dl>0,hasT=c.th>0||c.tl>0,d=hasD?fmtKm(c.dl,c.dh):'-',t=hasT?fmtTm(c.tl,c.th):'-';
+  if(c.dm){star=true;if(hasD)d+='*'}if(c.tm){star=true;if(hasT)t+='*'}
+  rows.push([names[k],d,t]);nl+=c.tl;nh+=c.th});
+ var net=(nl||nh)?fmtTm(nl,nh):'-';if(net!=='-'&&star)net+='*';
+ if(star)notes.push('* Some sessions have no pace, speed or length that can be timed (for example RPE or Self Select), so these totals are lower than the real figure.');
+ if(K.sw)notes.push('Strength sessions are not counted.');
+ return{rows:rows,net:net,notes:notes,empty:!rows.length}}
+function weekSumLines(wi){var m=weekSummary(wi);if(m.empty)return[];var L=['*Week '+(wi+1)+' summary*'];m.rows.forEach(function(r){var p=[];if(r[1]!=='-')p.push(r[1]);if(r[2]!=='-')p.push(r[2]);L.push(r[0]+': '+(p.join(' | ')||'-'))});L.push('Net training time: '+m.net);m.notes.forEach(function(n){L.push(n)});return L}
+function sumHTML(wi){var m=weekSummary(wi);if(m.empty)return'';return'<p><b>Week '+(wi+1)+' summary</b><br>'+weekSumLines(wi).slice(1).map(esc).join('<br>')+'</p>'}
+function sumRows(wi){var m=weekSummary(wi);if(m.empty)return[];var t='Week '+(wi+1)+' summary',R=m.rows.map(function(r){return[t,'','',r[0],'',r[1]==='-'?'':r[1],'',r[2]==='-'?'':r[2],'']});R.push([t,'','','Net training time','','','',m.net,m.notes.join(' ')]);return R}
+function sumBody(m){var gs=' style="grid-template-columns:64px 1fr 1.5fr;margin:3px 0"';return'<div class="g3"'+gs+'><span></span><b class="fl">Distance</b><b class="fl">Time</b></div>'+m.rows.map(function(r){return'<div class="g3"'+gs+'><b>'+r[0]+'</b><span>'+esc(r[1])+'</span><span>'+esc(r[2])+'</span></div>'}).join('')+'<div class="note"><b>Net training time: '+esc(m.net)+'</b></div>'+m.notes.map(function(n){return'<div class="note">'+esc(n)+'</div>'}).join('')}
 function kindOf(n){n=String(n).toLowerCase();return/^sw|strength/.test(n)?'sw':(/walk/.test(n)&&!/run/.test(n))?'walk':/ride/.test(n)?'ride':/swim/.test(n)?'swim':'run'}
 function slidesData(){var P=plan(),o={v:1,title:'Your plan',period:(!P.race&&S.start)?tabTitle():''};
  if(P.race){o.race={head:P.head,title:P.title,wu:cln(P.wu,'Warm up : '),lines:P.plan,cd:cln(P.cd,'Cool down : '),net:P.net||'',notes:P.lines,splits:P.splits};return o}
@@ -318,7 +418,7 @@ function slidesData(){var P=plan(),o={v:1,title:'Your plan',period:(!P.race&&S.s
   r.acts.forEach(function(a){ss[a.sl].push({name:a.name,kind:kindOf(a.name),wu:cln(a.wu,'Warm up : '),lines:a.lines,cd:cln(a.cd,'Cool down : '),net:a.net||'',note:a.note?a.note.replace(/^\* /,''):''})});
   ['AM','PM'].forEach(function(k){if(ss[k].length)sess.push({sl:k,acts:ss[k]})});
   var iso=dt?dt.getFullYear()+'-'+('0'+(dt.getMonth()+1)).slice(-2)+'-'+('0'+dt.getDate()).slice(-2):'';
-  return{d:day,date:dt?fD(dt):'',iso:iso,sessions:sess}})}});return o}
+  return{d:day,date:dt?fD(dt):'',iso:iso,sessions:sess}}),summary:(S.sumOn!==false?weekSummary(wi):null)}});return o}
 function slideKey(){return hash(JSON.stringify(slidesData()))}
 function linkFresh(){return !!S.slideUrl&&S.slideKey===slideKey()&&(Date.now()-(S.slideAt||0))<40*86400000}
 function needLink(){return S.sendMode!=='text'&&!linkFresh()}
@@ -332,7 +432,7 @@ function outMsg(){return(needLink()?mkLink():Promise.resolve()).then(function(){
 function outT(){var P=plan(),t=S.out!==null?S.out:msgText(P),op=S.open||{};
  var m=S.sendMode||'link',seg=[['link','Slides link'],['both','Link and text'],['text','Text only']].map(function(x){return'<button class="'+(m===x[0]?'on':'')+'" data-a="sendmode:'+x[0]+'">'+x[1]+'</button>'}).join('');
  var ls=m==='text'?'':'<div class="note">'+(linkFresh()?'Link ready. It works for 45 days.':'A link is made when you send.')+'</div><div class="g2"><button data-a="mklink">'+(S.busy==='link'?'Making link...':(linkFresh()?'Make a new link':'Make link now'))+'</button>'+(linkFresh()?'<button data-a="copylink">Copy link</button>':'<span></span>')+'</div>';
- var msg='<span class="fl">Send as</span><div class="g3" style="margin:0 0 8px">'+seg+'</div>'+ls+((op.edit&&m!=='link')?'<span class="fl">Message text (edit)</span><textarea data-out="1">'+esc(t)+'</textarea>'+(S.out!==null?'<button data-a="regen" class="sm">Regenerate (discard edits)</button>':''):'')+'<div class="bub" id="bub">'+bub(finalMsg())+'</div><div class="g2"><button data-a="copy">Copy</button><button data-a="wa" class="go">Open WhatsApp</button></div>'+(m!=='link'?'<button class="sm" data-a="tog:edit">'+(op.edit?'Hide text editor':'Edit text')+'</button>':'');
+ var msg='<span class="fl">Send as</span><div class="g3" style="margin:0 0 8px">'+seg+'</div>'+ls+((op.edit&&m!=='link')?'<span class="fl">Message text (edit)</span><textarea data-out="1">'+esc(t)+'</textarea>'+(S.out!==null?'<button data-a="regen" class="sm">Regenerate (discard edits)</button>':''):'')+'<label class="chip" style="display:inline-block;margin:6px 0"><input type="checkbox" data-k="sumOn"'+(S.sumOn!==false?' checked':'')+'> Include weekly summary</label><div class="bub" id="bub">'+bub(finalMsg())+'</div><div class="g2"><button data-a="copy">Copy</button><button data-a="wa" class="go">Open WhatsApp</button></div>'+(m!=='link'?'<button class="sm" data-a="tog:edit">'+(op.edit?'Hide text editor':'Edit text')+'</button>':'');
  var pdf='<span class="fl">PDF header line</span><input data-k="hdr" value="'+esc(S.hdr)+'"><button class="sm" data-a="tog:pdfp">'+(op.pdfp?'Hide preview':'Show preview')+'</button>'+(op.pdfp?'<div class="pdf">'+pdfH(P)+'</div>':'')+'<button data-a="pdf" style="margin-top:8px">'+(S.busy==='pdf'?'Creating PDF...':'Download PDF')+'</button>';
  var mail=F('To','<input data-k="email" value="'+esc(S.email)+'" type="email">')+F('Subject','<input data-k="subj" value="'+esc(S.subj)+'">')+F('Message (optional)','<textarea data-k="body" style="min-height:70px" placeholder="Default: Hi, please find your training plan attached.">'+esc(S.body||'')+'</textarea>')+'<label class="chip" style="display:inline-block;margin:8px 0"><input type="checkbox" data-k="cc"'+(S.cc?' checked':'')+'> Copy me</label><button data-a="mail" class="go">'+(S.busy==='mail'?'Sending...':'Send email with PDF')+'</button>';
  return banner()+acc('msg','Message',msg)+acc('sheet','Google Sheet',sheetBody())+acc('pdf','PDF',pdf)+acc('mail','Email the PDF',mail)}
@@ -362,6 +462,7 @@ document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el
  if(d.lab!==undefined){dayS()[d.sl][+d.i]=mkA(el.value);render();return}
  if(d.k!==undefined)S[d.k]=v;
  else if(d.d!==undefined){var i=+d.d,j=S.dup.indexOf(i);if(j>-1)S.dup.splice(j,1);else S.dup.push(i);return}
+ else if(d.apre!==undefined){var s5=dayS()[d.sl][+d.i];applyPre(s5,el.value);if(s5.t==='RIDE'&&/^Brick/.test(s5.type)&&el.value&&el.value!=='Create own'){var arr5=dayS()[d.sl];if(arr5.length<2)arr5.push(brickRun())}s5.ovr=null}
  else if(d.wpre!==undefined){var s4=dayS()[d.sl][+d.i];if(el.value){s4.len=+el.value;s4.ovr=null}}
  else if(d.pre!==undefined){var s3=d.sl?dayS()[d.sl][+d.i]:S.race,b3=s3.seq[+d.bk],k3=d.pk,pp;b3.pre=el.value;
   if(el.value){
@@ -379,7 +480,7 @@ document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el
   if(d.s==='rT'&&tg.k==='step')tg.rp=v==='Walk'?'10-12':'auto';
   if(d.s==='wuT')s.wuP=v==='Walk'?'11-13':'7-7';
   if(d.s==='cdT')s.cdP=v==='Walk'?'11-13':'7-7';
-  if(d.s==='type'&&tg===s&&s.seq){s.seq=[mkStep(v)];if(v==='STRIDES')s.seq.push(mkStr());wcDefaults(s,v)}
+  if(d.s==='type'&&tg===s&&s.seq){if(s.t==='RIDE'||s.t==='SWIM'){s.seq=[];s.pre='';wcDef2(s)}else{s.seq=[mkStep(v)];if(v==='STRIDES')s.seq.push(mkStr());wcDefaults(s,v)}}
   tg[d.s]=v;if(d.s!=='ovr')s.ovr=null}
  render()});
 document.addEventListener('input',function(e){if(e.target.dataset.out){S.out=e.target.value;$('bub').innerHTML=bub(finalMsg())}
@@ -410,7 +511,7 @@ async function act(raw){var a=raw.split(':'),k=a[0],w=S.weeks[S.cur],j;
  else if(k==='dup'){S.dup.forEach(function(i){if(i!==S.sel)w.days[i].link=S.sel});S.dup=[];S.status='Linked copies created (locked).'}
  else if(k==='rst'){var ac=actOf(a[1],a[2]);ac.ovr=null}
  else if(k==='addfirst'){var a0=actOf(a[1],a[2]);a0.seq.unshift(mkStep(a0.type));a0.ovr=null}
- else if(k==='addstep'){var a1=actOf(a[1],a[2]);a1.seq.push(mkStep(a1.type));a1.ovr=null}
+ else if(k==='addstep'){var a1=actOf(a[1],a[2]);a1.seq.push(a1.t==='RIDE'?rStep(1,20,'min','none'):a1.t==='SWIM'?sStep(1,200,'m','none',15):mkStep(a1.type));a1.ovr=null}
  else if(k==='ins'){var a2=actOf(a[1],a[2]);a2.seq.splice(+a[3],0,mkStr());a2.ovr=null}
  else if(k==='rmb'){var a3=actOf(a[1],a[2]);a3.seq.splice(+a[3],1);a3.ovr=null}
  else if(k==='addwk'){S.weeks.push(copyW(S.weeks[S.weeks.length-1],1+S.prog));S.cur=S.weeks.length-1;S.sel=0}
