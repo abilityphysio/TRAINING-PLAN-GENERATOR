@@ -34,6 +34,14 @@ h1{font-size:24px;line-height:1.2;margin:0 0 2px;font-weight:650}
 .hint{text-align:center;color:var(--mu);font-size:13px;margin:8px 0 0}
 .msg{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:20px;margin-top:20px;text-align:center}
 .tbl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 8px;font-size:15px;margin-top:8px}.tbl b{font-size:12px;color:var(--mu);font-weight:600}
+.hdrow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.tdy{flex:0 0 auto;border:1px solid var(--ac);background:#fff;color:var(--ac);border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;font-weight:600;margin-top:4px}
+.tdy.off{opacity:.45}
+.srow{display:grid;grid-template-columns:70px 1fr 1.5fr;gap:4px 8px;margin:6px 0;font-size:15px}
+.exr{padding:9px 0;border-bottom:1px solid var(--ln)}.exr:last-child{border-bottom:0}
+.ext{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.yt{flex:0 0 auto;background:#fdf6ec;color:#c27803;border:1px solid #f2d7a8;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:600;text-decoration:none}
+.exch{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}.exch span{background:#ebf0ec;color:#1c2d24;border-radius:7px;padding:3px 9px;font-size:13px}
 .foot{color:var(--mu);font-size:12px;text-align:center;margin:18px 0 0}
 </style></head>
 <body><div class="wrap"><p class="clinic">Ability Physiotherapy &amp; Sports Injury Clinic</p><div id="app"><div class="msg">Loading your plan...</div></div></div>
@@ -49,7 +57,8 @@ function fmtD(iso){var p=iso.split('-'),M=['Jan','Feb','Mar','Apr','May','Jun','
 function pill(kind,name){var c=COL[kind]||COL.run;return'<span class="pill" style="background:'+c[0]+';color:'+c[1]+'">'+esc(name)+'</span>'}
 function actHTML(a){var h=pill(a.kind,a.name);
  if(a.wu)h+='<p class="k">Warm-up</p><p class="v">'+esc(a.wu)+'</p>';
- if(a.lines&&a.lines.length){h+='<p class="k">'+(a.kind==='sw'?'Focus':'Main set')+'</p>';a.lines.forEach(function(l){h+='<p class="v">'+esc(l)+'</p>'})}
+ if(a.ex&&a.ex.length){h+='<p class="k">Exercises</p>'+a.ex.map(function(e){var u=/^https:\/\//.test(e.link||'')?'<a class="yt" href="'+esc(e.link)+'" target="_blank" rel="noopener">&#9654; Video</a>':'';return'<div class="exr"><div class="ext"><b>'+esc(e.n)+'. '+esc(e.name)+'</b>'+u+'</div><div class="exch"><span>'+esc(e.w||'Self Select')+'</span>'+(e.r?'<span>'+esc(e.r)+'</span>':'')+(e.s?'<span>'+esc(e.s)+' sets</span>':'')+'</div></div>'}).join('')}
+ else if(a.lines&&a.lines.length){h+='<p class="k">'+(a.kind==='sw'?'Focus':'Main set')+'</p>';a.lines.forEach(function(l){h+='<p class="v">'+esc(l)+'</p>'})}
  if(a.cd)h+='<p class="k">Cool-down</p><p class="v">'+esc(a.cd)+'</p>';
  if(a.net)h+='<div class="net">Net: '+esc(a.net)+'</div>';
  if(a.note)h+='<p class="note">'+esc(a.note)+'</p>';return h}
@@ -66,25 +75,31 @@ function raceCards(r){var h='<div class="cd"><div class="top"><span class="day">
  if(r.splits&&r.splits.length){h+='<div class="cd"><div class="top"><span class="day">Splits</span></div><div class="tbl"><b>KM</b><b>Split</b><b>Total</b>'+r.splits.map(function(s){return'<span>'+esc(s[0])+'</span><span>'+esc(s[1])+'</span><span>'+esc(s[2])+'</span>'}).join('')+'</div></div>'}return h}
 function start(){var days,hasWk=false;
  if(DATA.race)days=null;else{var t=todayISO();DATA.weeks.forEach(function(w,i){w.days.forEach(function(d){if(d.iso===t)WK=i})});hasWk=DATA.weeks.length>1}
- var h='<h1>'+esc(DATA.title||'Your plan')+'</h1>'+(DATA.period?'<p class="period">'+esc(DATA.period)+'</p>':'<p class="period"></p>');
+ var h='<div class="hdrow"><div><h1>'+esc(DATA.title||'Your plan')+'</h1>'+(DATA.period?'<p class="period">'+esc(DATA.period)+'</p>':'<p class="period"></p>')+'</div><button class="tdy" id="today" style="display:none">Today</button></div>';
  if(hasWk)h+='<div class="row" id="wk">'+DATA.weeks.map(function(w,i){return'<button data-w="'+i+'">Week '+w.n+'</button>'}).join('')+'</div>';
  h+='<div class="row" id="chips"></div><div class="sc" id="sc"></div><div class="dots" id="dots"></div><p class="hint" id="hint">Swipe to see the next day</p>';
  if(EXP)h+='<p class="foot">This link works until '+esc(fmtD(EXP))+'.</p>';
  $('app').innerHTML=h;
+ $('today').onclick=function(){var l=todayLoc();if(!l)return;if(l.w!==WK){WK=l.w;cards()}else go(l.i)};
  if(hasWk)[].forEach.call($('wk').children,function(b){b.onclick=function(){WK=+b.dataset.w;cards()}});
  cards()}
 function cards(){var sc=$('sc'),ch=$('chips'),dt=$('dots'),items,labels,jump=0;
  if(DATA.race){sc.innerHTML=raceCards(DATA.race);labels=['Plan','Splits'].slice(0,sc.children.length);items=null}
- else{var days=DATA.weeks[WK].days;sc.innerHTML=days.map(dayCard).join('');labels=days.map(function(d){return d.d});var t=todayISO();days.forEach(function(d,i){if(d.iso===t)jump=i})}
+ else{var days=DATA.weeks[WK].days,sm=DATA.weeks[WK].summary;sc.innerHTML=days.map(dayCard).join('')+(sm&&sm.rows&&sm.rows.length?sumCard(sm,DATA.weeks[WK].n):'');labels=days.map(function(d){return d.d});if(sm&&sm.rows&&sm.rows.length)labels.push('Summary');var t=todayISO();days.forEach(function(d,i){if(d.iso===t)jump=i})}
  ch.innerHTML='';dt.innerHTML='';
  labels.forEach(function(l,i){var b=document.createElement('button');b.textContent=l;b.onclick=function(){go(i)};ch.appendChild(b);dt.appendChild(document.createElement('i'))});
  if($('wk'))[].forEach.call($('wk').children,function(b,i){b.className=i===WK?'on':''});
  $('hint').style.display=sc.children.length>1?'':'none';
  sc.scrollLeft=0;if(jump)setTimeout(function(){go(jump,true)},50);mark()}
+function todayLoc(){if(!DATA||!DATA.weeks)return null;var t=todayISO(),r=null;DATA.weeks.forEach(function(w,wi){w.days.forEach(function(d,i){if(d.iso===t)r={w:wi,i:i}})});return r}
+function sumCard(m,n){var h='<div class="top"><span class="day">Week '+n+' summary</span></div>';
+ h+='<div class="srow"><span></span><span class="k" style="margin:0">Distance</span><span class="k" style="margin:0">Time</span></div>';
+ (m.rows||[]).forEach(function(r){h+='<div class="srow"><b>'+esc(r[0])+'</b><span>'+esc(r[1])+'</span><span>'+esc(r[2])+'</span></div>'});
+ h+='<div class="net"><b>Net training time: '+esc(m.net)+'</b></div>';(m.notes||[]).forEach(function(x){h+='<p class="note">'+esc(x)+'</p>'});return'<div class="cd">'+h+'</div>'}
 function cw(){var c=$('sc').firstChild;return c?c.offsetWidth+10:1}
 function sTo(el,l,now){if(el.scrollTo)el.scrollTo({left:l,behavior:now?'auto':'smooth'});else el.scrollLeft=l}
 function go(i,now){sTo($('sc'),i*cw(),now)}
-function mark(){var sc=$('sc'),i=Math.round(sc.scrollLeft/cw());[].forEach.call($('chips').children,function(e,k){e.className=k===i?'on':''});[].forEach.call($('dots').children,function(e,k){e.className=k===i?'on':''});
+function mark(){var sc=$('sc'),i=Math.round(sc.scrollLeft/cw()),tb=$('today'),l=todayLoc();if(tb){tb.style.display=l?'':'none';tb.className='tdy'+(l&&l.w===WK&&l.i===i?' off':'')}[].forEach.call($('chips').children,function(e,k){e.className=k===i?'on':''});[].forEach.call($('dots').children,function(e,k){e.className=k===i?'on':''});
  var a=$('chips').children[i];if(a)sTo($('chips'),a.offsetLeft-30)}
 document.addEventListener('scroll',function(e){if(e.target&&e.target.id==='sc'){clearTimeout(window._m);window._m=setTimeout(mark,60)}},true);
 function load(){if(!/^[A-Za-z0-9]{6,20}$/.test(Q)){fail('This link looks incomplete. Please ask the clinic to send it again.');return}
