@@ -33,7 +33,7 @@ button{font-weight:600;cursor:pointer}button:disabled,input:disabled,select:disa
 <script>
 var $=function(i){return document.getElementById(i)};
 // ---- SETTINGS: paste these after deploying the Apps Script ----
-var PAGE_VERSION="v24";
+var PAGE_VERSION="v25";
 var VIEWER_BASE="https://abilityphysio.github.io/TRAINING-PLAN-GENERATOR/view.html";
 var ENDPOINT="https://script.google.com/macros/s/AKfycbyuL1XanKshcx7EqJu7HPHCsRZhMR_yV2S9x4-PP4y1I4VhUVVZ2oE7rbAHmSAHaoeQDA/exec";
 var DN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -79,7 +79,7 @@ function migrateRS(){try{(S.weeks||[]).forEach(function(w){w.days.forEach(functi
  if((a.t==='RIDE'||a.t==='SWIM')&&!a.seq){var n=a.t==='RIDE'?mkRide():mkSwim();n.pre='Create own';n.seq=[a.t==='RIDE'?rStep(1,+a.len||45,a.unit==='min'?'min':'km','none'):sStep(1,+a.len||200,a.unit==='min'?'min':'m','none',15)];arr[i]=n}})})})})}catch(e){}}
 function mkA(t){var s;if(t==='RIDE')return mkRide();if(t==='SWIM')return mkSwim();
  if(t==='RUN'){s=mkS('Run','');s.type='RUN';s.seq=[mkStep('RUN')]}else if(t==='WALK')s=mkS('Walk','');
- else return{SW:{t:'SW',focus:'FULL BODY'},NIL:{t:'NIL'}}[t];s.t=t;return s}
+ else return{SW:{t:'SW',pre:'',focus:'',ex:[]},NIL:{t:'NIL'}}[t];s.t=t;return s}
 function mkRace(){var r=mkA('RUN');r.len=10;r.oth=75;r.style='Even';return r}
 function newWeek(){return{days:DN.map(function(n){return{n:n,link:null,AM:[mkA('NIL')],PM:null}})}}
 var S;
@@ -185,7 +185,7 @@ function parts2(s){var ride=s.t==='RIDE',lines=[],ns=s.seq.filter(function(b){re
  s.seq.forEach(function(b){if(!(+b.len>0))return;k++;lines.push(stepLine2(s,b,k,ns))});
  return{h:(ride?'Ride, ':'Swim, ')+s.type,lines:lines,d:lines.join(' | '),net:netLine2(s,totals2(s)),note:'',wu:s.wu?wcText2(s,'wu','Warm up : '):'',cd:s.cd?wcText2(s,'cd','Cool down : '):''}}
 function ap(a){var t=a.t;if(t==='RUN'||t==='WALK')return parts(a);if(t==='RIDE'||t==='SWIM')return parts2(a);
- if(t==='SW')return{h:'SW',lines:[a.focus],d:a.focus,wu:'',cd:'',net:'',note:''};
+ if(t==='SW')return swParts(a);
  var x='';return{h:t,lines:[],d:'',wu:'',cd:'',net:'',note:''}}
 function slotT(s){return s?s.filter(function(a){return a.t!=='NIL'}).map(function(a){var p=ap(a);return p.h+': '+(a.ovr!=null?a.ovr:p.d).slice(0,30)}).join(' + '):''}
 function raceP(){var s=S.race,D=s.len,T=s.oth,neg=s.style==='Negative',avg=T/D,sp=[],n=Math.ceil(D),cum=0,i,p=parts(s),L=[];
@@ -195,7 +195,7 @@ function raceP(){var s=S.race,D=s.len,T=s.oth,neg=s.style==='Negative',avg=T/D,s
  return{race:true,title:'Race day: '+D+' km, goal '+hms(T),head:p.h,wu:p.wu,plan:p.lines,cd:p.cd,net:p.net,note:p.note,lines:L,splits:sp}}
 function plan(){if(S.ptype==='Race day')return raceP();
  var out=S.weeks.map(function(w,wi){return{title:'Week '+(wi+1)+' of '+S.weeks.length,rows:w.days.map(function(d,di){var e=eff(wi,di),acts=[];
-  ['AM','PM'].forEach(function(sl){var ls=(e[sl]||[]).filter(function(a){return a.t!=='NIL'});ls.forEach(function(a,k){var p=ap(a);acts.push({sl:sl,lab:ls.length>1?'Activity '+(k+1)+' of '+ls.length:'Activity',name:p.h,lines:a.ovr!=null?[a.ovr]:p.lines,wu:p.wu,cd:p.cd,net:p.net,note:p.note})})});return{di:di,label:lab(wi,d.n),acts:acts}})}});
+  ['AM','PM'].forEach(function(sl){var ls=(e[sl]||[]).filter(function(a){return a.t!=='NIL'});ls.forEach(function(a,k){var p=ap(a);acts.push({sl:sl,lab:ls.length>1?'Activity '+(k+1)+' of '+ls.length:'Activity',name:p.h,lines:a.ovr!=null?[a.ovr]:p.lines,wu:p.wu,cd:p.cd,net:p.net,note:p.note,ex:p.ex})})});return{di:di,label:lab(wi,d.n),acts:acts}})}});
  out.forEach(function(w,i){w.sig=JSON.stringify(w.rows.map(function(r){return r.acts}));for(var j=0;j<i;j++){if(!out[j].same&&out[j].sig===w.sig){w.same=j+1;break}}});return out}
 function msgText(P){var L=['Hi, here is your '+(P.race?'race plan':'plan')+':',''];
  if(P.race){L.push('*'+P.title+'*');L.push('_'+P.head+'_');if(P.wu)L.push(P.wu);P.plan.forEach(function(x){L.push(x)});if(P.cd)L.push(P.cd);if(P.net)L.push('Net: '+P.net);if(P.note)L.push(P.note);P.lines.forEach(function(x){L.push(x)});L.push('','*Splits (km | split | total)*');P.splits.forEach(function(r){L.push(r.join(' | '))});return L.join('\n')}
@@ -326,17 +326,46 @@ function rsEd(s){var ride=s.t==='RIDE',P=ride?PRE_RIDE:PRE_SWIM,h=F(ride?'Ride t
  if(ride&&/^Brick/.test(s.type))h+='<div class="note">Brick: picking a preset adds a RUN activity straight after the ride. Its length can be edited.</div>';
  if(s.seq.length){var T=totals2(s),n=netLine2(s,T);if(n)h+='<div class="note"><b>Outcome: '+esc(n)+'</b></div>'}
  return h}
+var LIB=null;
+function loadLib(force){var fresh=function(c){return c&&c.ex&&Date.now()-c.at<24*3600*1000};
+ if(!force&&fresh(LIB))return Promise.resolve(LIB);
+ if(!force){try{var c=JSON.parse(localStorage.getItem('rp_lib')||'null');if(fresh(c)){LIB=c;return Promise.resolve(c)}}catch(e){}}
+ return api({action:'libGet',refresh:!!force},true).then(function(j){LIB={ex:j.exercises||[],pre:j.presets||[],at:Date.now()};try{localStorage.setItem('rp_lib',JSON.stringify(LIB))}catch(e){}return LIB})}
+function effW(raw){var w=String(raw||'').trim();if(S.wmode==='PRESCRIBE')return w||'-';if(/\bKG\b/i.test(w))return'Self Select';return w||'Self Select'}
+function swParts(a){var L=[],ex=[],k=0;if(a.focus)L.push('Focus: '+a.focus);
+ (a.ex||[]).forEach(function(e){if(!e.name)return;k++;var r=String(e.reps||'').trim(),sn=String(e.sets||'').trim();
+  L.push(k+'. '+e.name+' - '+(r||'-')+(sn?', '+sn+' sets':'')+', '+effW(e.weight));
+  ex.push({n:k,name:e.name,link:e.link||'',w:effW(e.weight),r:r,s:sn})});
+ return{h:'SW',lines:L,d:L.join(' | '),wu:'',cd:'',net:'',note:'',ex:ex}}
+function applySwPre(a,code){a.pre=code;if(!code)return;var p=((LIB&&LIB.pre)||[]).filter(function(x){return x.code===code})[0];if(!p)return;a.ex=p.slots.map(function(c){return{cat:c,name:'',link:'',weight:'',dose:'',reps:'',sets:''}});a.ovr=null}
+function swEd(a){if(!a.ex)a.ex=[];var h='',pre=(LIB&&LIB.pre)||[],sl=CXS.sl,i=CXS.i;
+ if(!LIB)h+='<button class="sm" data-a="liblo">Load exercise library</button>';
+ else h+=F('Preset (session recipe)','<select data-swpre="1"'+CX+DIS+'>'+opt([['','Custom (no preset)']].concat(pre.map(function(p){return[p.code,p.label]})),a.pre||'')+'</select>');
+ a.ex.forEach(function(e,k){var tag=e.cat||'ANY';
+  h+='<div class="ac" style="margin:6px 0"><div class="hd2"><span class="ab">'+esc(tag)+'</span><b style="flex:1;font-weight:600">'+(e.name?esc(e.name):'Pick '+esc(tag==='ANY'?'exercise':tag))+'</b>'+(DIS?'':'<button class="sm" data-a="swpick:'+sl+':'+i+':'+k+'">'+(e.name?'Change':'Pick')+'</button><button class="sm" data-a="swrm:'+sl+':'+i+':'+k+'">x</button>')+'</div>';
+  if(e.name)h+='<div class="g3">'+F('Load',S.wmode==='PRESCRIBE'?'<input data-sw="weight" data-ei="'+k+'"'+CX+DIS+' value="'+esc(e.weight||'')+'">':'<input disabled value="'+esc(effW(e.weight))+'">')+F('Reps / time','<input data-sw="reps" data-ei="'+k+'"'+CX+DIS+' value="'+esc(e.reps||'')+'">')+F('Sets','<input data-sw="sets" data-ei="'+k+'"'+CX+DIS+' value="'+esc(e.sets||'')+'">')+'</div>';
+  h+='</div>'});
+ if(!DIS)h+='<div class="g2"><button class="sm" data-a="swadd:'+sl+':'+i+'">+ Add exercise</button><button class="sm" data-a="swauto:'+sl+':'+i+'">Auto-fill empty</button></div>';
+ h+=F('Focus label (optional)',ss('focus',[['','None']].concat(SWF.map(function(x){return[x,x]})),a.focus||''));
+ return h}
+function pkList(){var pk=S.pk;if(!pk||!LIB)return'';var a=dayS()[pk.sl][+pk.i],used={};a.ex.forEach(function(e,k){if(k!==+pk.idx&&e.name)used[e.name.toUpperCase()]=1});
+ var q=(pk.q||'').toUpperCase(),res=LIB.ex.map(function(e,id){return[e,id]}).filter(function(x){var e=x[0];return(!pk.cat||e.cat===pk.cat)&&(!pk.sub||e.sub===pk.sub)&&(!q||e.name.toUpperCase().indexOf(q)>-1)});
+ if(!res.length)return'<div class="note">No matching exercises.</div>';
+ return res.slice(0,80).map(function(x){var e=x[0];return used[e.name.toUpperCase()]?'<div class="note">'+esc(e.name)+' (already in this session)</div>':'<button class="row" data-a="swsel:'+x[1]+'"><b>'+esc(e.name)+'</b><div class="note" style="margin:0">'+esc(e.cat)+' - '+esc(e.sub||'General')+' - '+esc(e.reps)+' x '+esc(e.sets)+'</div></button>'}).join('')+(res.length>80?'<div class="note">Showing the first 80. Type to narrow the list.</div>':'')}
+function pkHTML(){var pk=S.pk;if(!pk||!LIB)return'';var cats=[],subs=[];LIB.ex.forEach(function(e){if(e.cat&&cats.indexOf(e.cat)<0)cats.push(e.cat)});cats.sort();
+ LIB.ex.forEach(function(e){if((!pk.cat||e.cat===pk.cat)&&e.sub&&subs.indexOf(e.sub)<0)subs.push(e.sub)});subs.sort();
+ return'<div class="ov"><div class="gs" style="max-height:88vh;overflow-y:auto;border-top-color:var(--ac)"><div style="display:flex;justify-content:space-between;align-items:center"><b>Pick exercise</b><button class="sm" data-a="pkclose">Close</button></div><div class="g2" style="margin-top:8px">'+F('Category','<select data-pkc="1">'+opt([['','All']].concat(cats.map(function(c){return[c,c]})),pk.cat||'')+'</select>')+F('Subcategory','<select data-pks="1">'+opt([['','All']].concat(subs.map(function(c){return[c,c]})),pk.sub||'')+'</select>')+'</div><input id="pkq" placeholder="Search exercise name" value="'+esc(pk.q||'')+'" autocomplete="off"><div id="pklist" style="margin-top:6px">'+pkList()+'</div></div></div>'}
 function actEd(sl,i,a,lk){CX=' data-sl="'+sl+'" data-i="'+i+'"';CY='';DIS=lk?' disabled':'';CXS={sl:sl,i:i};var t=a.t,h='<div class="ac"><div class="hd2"><b>'+sl+(i?' \u00b7 '+(i+1):'')+'</b><select data-lab="1"'+CX+DIS+'>'+opt(LB,t)+'</select></div>';
  if(t==='RUN'||t==='WALK')h+=ed(a,false);
- else if(t==='SW')h+=ss('focus',SWF,a.focus);
+ else if(t==='SW')h+=swEd(a);
  else if(t==='RIDE'||t==='SWIM')h+=rsEd(a);
  if(i===1&&!lk)h+='<button class="sm" data-a="rmact:'+sl+'">Remove this activity</button>';
  CX='';CY='';DIS='';return h+'</div>'}
 function setupT(){var race=S.ptype==='Race day',inFrame=window.top!==window;CX='';CY='';DIS='';CXS={sl:'',i:0};
- return'<div class="cd"><span class="fl">Access code (saved on this phone)</span><input type="password" data-code="1" value="'+esc(S.code||'')+'" autocomplete="off"><div class="note">Needed for the PDF, email and Google Sheet. It is not stored in the page code.</div></div><div class="cd">'+F('Contact','<button data-a="pick">Pick from contacts</button>')+F('Client name (used to name a new Sheet)','<input data-k="name" value="'+esc(S.name)+'">')+(inFrame?'<div class="note warn">Contact picker does not work inside a preview frame. Use the hosted page in Chrome, or type the details.</div>':'')+'<div class="g2">'+F('Mobile','<input data-k="phone" value="'+esc(S.phone)+'" type="tel">')+F('Email','<input data-k="email" value="'+esc(S.email)+'" type="email">')+'</div></div>'+
+ return'<div class="cd"><span class="fl">Access code (saved on this phone)</span><input type="password" data-code="1" value="'+esc(S.code||'')+'" autocomplete="off"><div class="note">Needed for the PDF, email and Google Sheet. It is not stored in the page code.</div></div><div class="cd">'+F('Find client (name or mobile)','<input id="clq" placeholder="Type 2 or more letters" autocomplete="off"><div id="clres"></div>')+F('Contact','<button data-a="pick">Pick from contacts</button>')+F('Client name (used to name a new Sheet)','<input data-k="name" value="'+esc(S.name)+'">')+(S.name&&S.phone?'<button class="sm" data-a="clsave">Save to client list</button>':'')+(inFrame?'<div class="note warn">Contact picker does not work inside a preview frame. Use the hosted page in Chrome, or type the details.</div>':'')+'<div class="g2">'+F('Mobile','<input data-k="phone" value="'+esc(S.phone)+'" type="tel">')+F('Email','<input data-k="email" value="'+esc(S.email)+'" type="email">')+'</div></div>'+
  '<div class="cd"><span class="fl">Plan type</span><div class="g2">'+['Weekly plan','Race day'].map(function(p){return'<button data-a="ptype:'+p+'" class="'+(S.ptype===p?'on':'')+'">'+p+'</button>'}).join('')+'</div>'+
  (race?'':'<div class="g2">'+F('Start date (optional)','<input type="date" data-k="start" value="'+esc(S.start)+'">')+F('Show dates in plan','<div class="g2" style="margin:0">'+[['1','Yes'],['0','No']].map(function(o){return'<button data-a="dates:'+o[0]+'" class="'+((S.showDates?'1':'0')===o[0]?'on':'')+'"'+(S.start?'':' disabled')+'>'+o[1]+'</button>'}).join('')+'</div>')+'</div><div class="note">With a start date, the message and PDF say when the plan starts, for example "Plan starts from Friday 23rd October 2026".</div>')+'</div>'+
- (race?'<div class="cd"><b>Race</b>'+ed(S.race,true)+'</div>':'')+acc('chk','Setup check ('+PAGE_VERSION+')','<button data-a="check">Check setup</button><div class="note" style="white-space:pre-line">'+esc(S.chk||'')+'</div>')+'<button data-a="reset">'+(armed?'Tap again to confirm reset':'Reset everything')+'</button>'}
+ (race?'<div class="cd"><b>Race</b>'+ed(S.race,true)+'</div>':'')+'<div class="cd"><span class="fl">Strength weights</span><div class="g2">'+[['SELF','Self Select'],['PRESCRIBE','Prescribe weights']].map(function(o){return'<button data-a="wmode:'+o[0]+'" class="'+((S.wmode||'SELF')===o[0]?'on':'')+'">'+o[1]+'</button>'}).join('')+'</div><div class="note">Library: '+(LIB?LIB.ex.length+' exercises, '+LIB.pre.length+' presets':'not loaded yet')+'</div><button class="sm" data-a="liblo">Refresh library</button></div>'+acc('chk','Setup check ('+PAGE_VERSION+')','<button data-a="check">Check setup</button><div class="note" style="white-space:pre-line">'+esc(S.chk||'')+'</div>')+'<button data-a="reset">'+(armed?'Tap again to confirm reset':'Reset everything')+'</button>'}
 function dayEditor(w,d,lk,e){var h='<div class="cd" style="margin:0 0 8px;border-color:var(--ac)">',op=S.open||{};
  if(lk)h+='<div class="note warn">'+d.n+' is a copy of '+w.days[d.link].n+' and is locked. Edit '+w.days[d.link].n+' to change it.</div><button class="sm" data-a="unlink">Unlink to edit '+d.n+' separately</button>';
  h+='<div class="sess">';
@@ -352,7 +381,7 @@ function weeksT(){var w=S.weeks[S.cur],mp=missing(),h='<div class="tabs">';
  h+=acc('weeks','Copy and build weeks',F('When copying, change distances by','<select data-k="prog" data-n="1">'+opt([[0,'No change'],[0.05,'+5%'],[0.1,'+10%']],S.prog)+'</select>')+'<div class="g2"><button data-a="cpn"'+(S.cur>=2?' disabled':'')+'>Copy to Week '+(S.cur+2)+'</button><button data-a="cpa"'+(S.cur>=2?' disabled':'')+'>Copy to all later</button><button data-a="nb"'+(S.weeks.length>=3?' disabled':'')+'>New blank week</button><button data-a="rm"'+(S.weeks.length<=1?' disabled':'')+'>Remove Week '+(S.cur+1)+'</button></div>');
  return h}
 function logRow(ch){var d=new Date(),P=plan();return[['Logged at',d.toDateString()+', '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})],['Client',S.name||'(name)'],['Mobile',S.phone||'-'],['Email',S.email||'-'],['Plan',S.ptype+(P.race?'':', '+S.weeks.length+' week(s)')],['Channel',ch],['Message',msgText(P).replace(/\n/g,' ').slice(0,70)+'...']]}
-function loadPersist(){S.gate=null;S.go=false;migrateRS();if(S.sumOn===undefined)S.sumOn=true;if(!S.sendMode)S.sendMode='link';S.mk=false;if(S.shareNew===undefined)S.shareNew=true;S.busy=null;S._shown='';if(!S.open)S.open={msg:true};try{S.code=localStorage.getItem('rp_code')||'';var sh=localStorage.getItem('rp_sheet');S.sheet=sh?JSON.parse(sh):null}catch(e){S.code=S.code||'';S.sheet=S.sheet||null}}
+function loadPersist(){S.gate=null;S.go=false;S.pk=null;if(!S.wmode)S.wmode='SELF';migrateRS();if(S.sumOn===undefined)S.sumOn=true;if(!S.sendMode)S.sendMode='link';S.mk=false;if(S.shareNew===undefined)S.shareNew=true;S.busy=null;S._shown='';if(!S.open)S.open={msg:true};try{S.code=localStorage.getItem('rp_code')||'';var sh=localStorage.getItem('rp_sheet');S.sheet=sh?JSON.parse(sh):null}catch(e){S.code=S.code||'';S.sheet=S.sheet||null}}
 function dOf(wi,day){if(!S.start)return null;var p=S.start.split('-'),b=new Date(+p[0],+p[1]-1,+p[2]);return new Date(b.getFullYear(),b.getMonth(),b.getDate()-((b.getDay()+6)%7)+7*wi+DN.indexOf(day))}
 function fD(d){return d.getDate()+' '+MN[d.getMonth()]}
 function tabTitle(){var P=plan(),n=new Date();if(P.race||!S.start)return(P.race?'Race day ':'Plan ')+fD(n)+' '+n.getFullYear();var p=S.start.split('-'),b=new Date(+p[0],+p[1]-1,+p[2]),e=dOf(S.weeks.length-1,'Sun');return fD(b)+(b.getFullYear()!==e.getFullYear()?' '+b.getFullYear():'')+' - '+fD(e)+' '+e.getFullYear()}
@@ -415,7 +444,7 @@ function kindOf(n){n=String(n).toLowerCase();return/^sw|strength/.test(n)?'sw':(
 function slidesData(){var P=plan(),o={v:1,title:'Your plan',period:(!P.race&&S.start)?tabTitle():''};
  if(P.race){o.race={head:P.head,title:P.title,wu:cln(P.wu,'Warm up : '),lines:P.plan,cd:cln(P.cd,'Cool down : '),net:P.net||'',notes:P.lines,splits:P.splits};return o}
  o.weeks=P.map(function(w,wi){return{n:wi+1,days:w.rows.map(function(r){var day=DN[r.di],dt=dOf(wi,day),ss={AM:[],PM:[]},sess=[];
-  r.acts.forEach(function(a){ss[a.sl].push({name:a.name,kind:kindOf(a.name),wu:cln(a.wu,'Warm up : '),lines:a.lines,cd:cln(a.cd,'Cool down : '),net:a.net||'',note:a.note?a.note.replace(/^\* /,''):''})});
+  r.acts.forEach(function(a){ss[a.sl].push({name:a.name,kind:kindOf(a.name),ex:a.ex||null,wu:cln(a.wu,'Warm up : '),lines:a.lines,cd:cln(a.cd,'Cool down : '),net:a.net||'',note:a.note?a.note.replace(/^\* /,''):''})});
   ['AM','PM'].forEach(function(k){if(ss[k].length)sess.push({sl:k,acts:ss[k]})});
   var iso=dt?dt.getFullYear()+'-'+('0'+(dt.getMonth()+1)).slice(-2)+'-'+('0'+dt.getDate()).slice(-2):'';
   return{d:day,date:dt?fD(dt):'',iso:iso,sessions:sess}}),summary:(S.sumOn!==false?weekSummary(wi):null)}});return o}
@@ -444,7 +473,7 @@ function api(extra,light){if(!S.code)return Promise.reject(new Error('enter your
 function dl(b64,name){var bin=atob(b64),u=new Uint8Array(bin.length),i;for(i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 function render(){S.sel=Math.min(S.sel,6);var race=S.ptype==='Race day';if(race&&S.tab==='w')S.tab='s';
  var h='<div class="tabs">'+[['s','Setup'],['w','Planning'],['o','Output']].map(function(t){return'<button data-a="tab:'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'"'+(t[0]==='w'&&race?' disabled':'')+'>'+t[1]+'</button>'}).join('')+'</div>';
- $('app').innerHTML=h+(S.tab==='s'?setupT():S.tab==='w'?weeksT():outT())+gateHTML();if(S.status&&S.status!==S._shown){S._shown=S.status;showToast(S.status)}try{localStorage.setItem('rp7',JSON.stringify(S))}catch(e){}}
+ $('app').innerHTML=h+(S.tab==='s'?setupT():S.tab==='w'?weeksT():outT())+gateHTML()+pkHTML();if(S.status&&S.status!==S._shown){S._shown=S.status;showToast(S.status)}try{localStorage.setItem('rp7',JSON.stringify(S))}catch(e){}}
 function cl(o){return JSON.parse(JSON.stringify(o))}
 function copyW(w,f){var c=cl(w);if(f!==1)c.days.forEach(function(d){['AM','PM'].forEach(function(sl){(d[sl]||[]).forEach(function(a){
  if(a.seq)a.seq.forEach(function(b){if(b.k!=='step')return;if(a.type==='RUN-WALK')b.reps=Math.max(1,Math.round(b.reps*f));else if(a.type!=='INTERVAL RUN'&&(+b.reps||1)<2&&b.unit!=='sec'){var u=b.unit==='m'?50:0.5;b.len=Math.round(b.len*f/u)*u}});
@@ -458,10 +487,14 @@ function wcDefaults(s,t){var j='7-7',w='11-13';s.wu=true;s.cd=true;s.wcOpen=fals
 function dayS(){return S.weeks[S.cur].days[S.sel]}
 function actOf(sl,i){return sl?dayS()[sl][+i]:S.race}
 document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el.type==='checkbox'?el.checked:(d.n?+el.value:el.value);
- if(d.code!==undefined){S.code=el.value;try{localStorage.setItem('rp_code',el.value)}catch(x){}render();return}
+ if(d.code!==undefined){S.code=el.value;try{localStorage.setItem('rp_code',el.value)}catch(x){}render();if(S.code)loadLib(true).then(function(){render()}).catch(function(){});return}
  if(d.lab!==undefined){dayS()[d.sl][+d.i]=mkA(el.value);render();return}
  if(d.k!==undefined)S[d.k]=v;
  else if(d.d!==undefined){var i=+d.d,j=S.dup.indexOf(i);if(j>-1)S.dup.splice(j,1);else S.dup.push(i);return}
+ else if(d.swpre!==undefined){var s7=dayS()[d.sl][+d.i];applySwPre(s7,el.value)}
+ else if(d.sw!==undefined){var s8=dayS()[d.sl][+d.i];s8.ex[+d.ei][d.sw]=el.value;s8.ovr=null}
+ else if(d.pkc!==undefined){S.pk.cat=el.value;S.pk.sub=''}
+ else if(d.pks!==undefined){S.pk.sub=el.value}
  else if(d.apre!==undefined){var s5=dayS()[d.sl][+d.i];applyPre(s5,el.value);if(s5.t==='RIDE'&&/^Brick/.test(s5.type)&&el.value&&el.value!=='Create own'){var arr5=dayS()[d.sl];if(arr5.length<2)arr5.push(brickRun())}s5.ovr=null}
  else if(d.wpre!==undefined){var s4=dayS()[d.sl][+d.i];if(el.value){s4.len=+el.value;s4.ovr=null}}
  else if(d.pre!==undefined){var s3=d.sl?dayS()[d.sl][+d.i]:S.race,b3=s3.seq[+d.bk],k3=d.pk,pp;b3.pre=el.value;
@@ -484,6 +517,9 @@ document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el
   tg[d.s]=v;if(d.s!=='ovr')s.ovr=null}
  render()});
 document.addEventListener('input',function(e){if(e.target.dataset.out){S.out=e.target.value;$('bub').innerHTML=bub(finalMsg())}
+ if(e.target.id==='pkq'&&S.pk){S.pk.q=e.target.value;$('pklist').innerHTML=pkList()}
+ if(e.target.id==='clq'){clearTimeout(window._cs);var cq=e.target.value.trim();window._cs=setTimeout(function(){if(cq.length<2){$('clres').innerHTML='';return}
+  api({action:'clientSearch',q:cq},true).then(function(j){window.CLR=j.clients||[];$('clres').innerHTML=window.CLR.length?window.CLR.map(function(c,i){return'<button class="row" data-a="clpick:'+i+'"><b>'+esc(c.name)+'</b><div class="note" style="margin:0">'+esc(c.mobile||'No mobile')+(c.email?' - '+esc(c.email):'')+'</div></button>'}).join(''):'<div class="note">No match. Type the details below and tap Save to client list.</div>'}).catch(function(x){$('clres').innerHTML='<div class="note warn">'+esc(x.message)+'</div>'})},350)}
  if(e.target.id==='shq'){clearTimeout(window._sq);var q=e.target.value;window._sq=setTimeout(function(){api({action:'listSheets',q:q},true).then(function(j){S.found=j.sheets||[];$('shres').innerHTML=resHTML()}).catch(function(x){$('shres').innerHTML='<div class="note warn">'+esc(x.message)+'</div>'})},400)}});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b)return;act(b.dataset.a)});
 async function act(raw){var a=raw.split(':'),k=a[0],w=S.weeks[S.cur],j;
@@ -491,13 +527,25 @@ async function act(raw){var a=raw.split(':'),k=a[0],w=S.weeks[S.cur],j;
  S.go=false;S.status='';S._shown='';
  if(k==='gatefix'){var g=S.gate.list[0];S.gate=null;S.tab=g.wi==null?'s':'w';if(g.wi!=null){S.cur=g.wi;S.sel=g.di}}
  else if(k==='gatego'){var pend=S.gate.a;S.gate=null;S.go=true;await act(pend);return}
- else if(k==='check'){S.chk='Checking...';api({action:'ping'},true).then(function(j){var f=j.folderOk?'Folder: '+j.folder+' ('+j.sheets+' Sheets inside)':'Folder: NOT FOUND, check FOLDER_ID in Script properties';S.chk='Page version: '+PAGE_VERSION+'\nScript version: '+j.version+((parseInt(String(j.version).replace(/\D/g,''))||0)<21?'  (older than this page needs: update Code.gs)':'  (OK, no script update needed for this page)')+'\nAccess code: OK\n'+f+'\nEmails left today: '+j.mailQuota;render()}).catch(function(x){S.chk='Page version: '+PAGE_VERSION+'\nCould not complete the check: '+x.message;render()})}
+ else if(k==='check'){S.chk='Checking...';api({action:'ping'},true).then(function(j){var f=j.folderOk?'Folder: '+j.folder+' ('+j.sheets+' Sheets inside)':'Folder: NOT FOUND, check FOLDER_ID in Script properties';S.chk='Page version: '+PAGE_VERSION+'\nScript version: '+j.version+((parseInt(String(j.version).replace(/\D/g,''))||0)<22?'  (older than this page needs: update Code.gs)':'  (OK, no script update needed for this page)')+'\nAccess code: OK\n'+f+'\nLibrary: '+(j.lib?j.lib+' ('+j.libRows+' rows)':'NOT SET, add LIBRARY_ID in Script properties')+'\nEmails left today: '+j.mailQuota;render()}).catch(function(x){S.chk='Page version: '+PAGE_VERSION+'\nCould not complete the check: '+x.message;render()})}
  else if(k==='tog'){S.open=S.open||{};S.open[a[1]]=!S.open[a[1]]}
  else if(k==='wcedit'){var a5=actOf(a[1],a[2]);a5.wcOpen=!a5.wcOpen}
  else if(k==='src'){var a7=actOf(a[1],a[2]);a7.seq[+a[3]].src=a[4]}
  else if(k==='blk'){var a6=actOf(a[1],a[2]);a6.seq[+a[3]].open=(a[4]==='1')}
  else if(k==='toastx'){$('toast').innerHTML=''}
  else if(k==='sendmode'){S.sendMode=a[1]}
+ else if(k==='wmode'){S.wmode=a[1]}
+ else if(k==='liblo'){S.status='Loading the library...';render();try{await loadLib(true);S.status='Library loaded: '+LIB.ex.length+' exercises, '+LIB.pre.length+' presets.'}catch(x){S.status='Library failed: '+x.message}}
+ else if(k==='swpick'||k==='swadd'){var okL=true;try{await loadLib()}catch(x){okL=false;S.status='Could not load the library: '+x.message}
+  if(okL){var sa=actOf(a[1],a[2]);sa.ex=sa.ex||[];var idx=+a[3];if(k==='swadd'){sa.ex.push({cat:'',name:'',link:'',weight:'',dose:'',reps:'',sets:''});idx=sa.ex.length-1}
+   S.pk={sl:a[1],i:+a[2],idx:idx,cat:sa.ex[idx].cat||'',sub:'',q:''}}}
+ else if(k==='swsel'){var e1=LIB.ex[+a[1]],sa2=actOf(S.pk.sl,S.pk.i);sa2.ex[S.pk.idx]={cat:e1.cat,name:e1.name,link:e1.link,weight:e1.weight,dose:e1.dose,reps:e1.reps,sets:e1.sets};sa2.ovr=null;S.pk=null}
+ else if(k==='pkclose'){S.pk=null}
+ else if(k==='swrm'){var sa3=actOf(a[1],a[2]);sa3.ex.splice(+a[3],1);sa3.ovr=null}
+ else if(k==='swauto'){var sa4=actOf(a[1],a[2]);try{await loadLib()}catch(x){S.status='Could not load the library: '+x.message}
+  if(LIB){var usedN={};sa4.ex.forEach(function(e){if(e.name)usedN[e.name.toUpperCase()]=1});sa4.ex.forEach(function(e,ix){if(e.name)return;var pool=LIB.ex.filter(function(x){return(!e.cat||x.cat===e.cat)&&!usedN[x.name.toUpperCase()]});if(pool.length){var pp=pool[Math.floor(Math.random()*pool.length)];usedN[pp.name.toUpperCase()]=1;sa4.ex[ix]={cat:pp.cat,name:pp.name,link:pp.link,weight:pp.weight,dose:pp.dose,reps:pp.reps,sets:pp.sets}}});sa4.ovr=null}}
+ else if(k==='clpick'){var cc=(window.CLR||[])[+a[1]];if(cc){S.name=cc.name;S.phone=cc.mobile||'';S.email=cc.email||''}}
+ else if(k==='clsave'){if(!S.name||!S.phone)S.status='Add the client name and mobile first.';else{S.status='Saving to the client list...';api({action:'clientAdd',name:S.name,mobile:S.phone,email:S.email},true).then(function(){S.status='Saved to the client list.';render()}).catch(function(x){S.status='Could not save: '+x.message;render()})}}
  else if(k==='mklink'){if(S.busy)return;S.busy='link';S.status='Making the link...';render();try{await mkLink();S.status='Link ready. It works for 45 days.'}catch(x){S.status='Link failed: '+x.message}S.busy=null}
  else if(k==='copylink'){try{await navigator.clipboard.writeText(S.slideUrl);S.status='Link copied.'}catch(x){S.status='Copy not available here.'}}
  else if(k==='tab')S.tab=a[1];else if(k==='ptype')S.ptype=a[1];else if(k==='dates')S.showDates=a[1]==='1';
