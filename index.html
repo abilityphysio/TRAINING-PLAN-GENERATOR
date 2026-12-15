@@ -11,6 +11,8 @@
 .sess{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:8px}
 .sum{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;font-weight:500;padding:8px 10px;margin:0}
 .sum small{display:block;color:var(--mu);font-weight:400;margin-top:2px}
+.bp{display:grid;grid-template-columns:46px repeat(4,1fr);gap:5px;align-items:center;margin:4px 0}.bp b{font-size:13px;line-height:1.1}.bp b small{display:block;font-weight:400;color:var(--mu);font-size:10px}.bph{font-size:11px;color:var(--mu);text-align:center}.bp select{padding:7px 2px;font-size:12px}
+.row.off{opacity:.6;padding:8px 10px;margin:4px 0;border:1px solid var(--ln);border-radius:10px}.chipbar{display:flex;gap:5px;overflow-x:auto;margin:4px 0}.chipbar .sm{flex:0 0 auto;margin:0}
 .hd2{display:flex;align-items:center;gap:8px;margin:0 0 6px}.hd2 b{min-width:38px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;z-index:20}.gs{background:var(--cd);color:var(--tx);width:100%;max-width:540px;border-radius:16px 16px 0 0;padding:16px;border-top:3px solid var(--wn)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
@@ -33,7 +35,7 @@ button{font-weight:600;cursor:pointer}button:disabled,input:disabled,select:disa
 <script>
 var $=function(i){return document.getElementById(i)};
 // ---- SETTINGS: paste these after deploying the Apps Script ----
-var PAGE_VERSION="v25";
+var PAGE_VERSION="v26";
 var VIEWER_BASE="https://abilityphysio.github.io/TRAINING-PLAN-GENERATOR/view.html";
 var ENDPOINT="https://script.google.com/macros/s/AKfycbyuL1XanKshcx7EqJu7HPHCsRZhMR_yV2S9x4-PP4y1I4VhUVVZ2oE7rbAHmSAHaoeQDA/exec";
 var DN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -338,10 +340,16 @@ function swParts(a){var L=[],ex=[],k=0;if(a.focus)L.push('Focus: '+a.focus);
   ex.push({n:k,name:e.name,link:e.link||'',w:effW(e.weight),r:r,s:sn})});
  return{h:'SW',lines:L,d:L.join(' | '),wu:'',cd:'',net:'',note:'',ex:ex}}
 function applySwPre(a,code){a.pre=code;if(!code)return;var p=((LIB&&LIB.pre)||[]).filter(function(x){return x.code===code})[0];if(!p)return;a.ex=p.slots.map(function(c){return{cat:c,name:'',link:'',weight:'',dose:'',reps:'',sets:''}});a.ovr=null}
+function catSubs(cat){var s=[];LIB.ex.forEach(function(e){if((!cat||e.cat===cat)&&e.sub&&s.indexOf(e.sub)<0)s.push(e.sub)});return s.sort()}
 function swEd(a){if(!a.ex)a.ex=[];var h='',pre=(LIB&&LIB.pre)||[],sl=CXS.sl,i=CXS.i;
  if(!LIB)h+='<button class="sm" data-a="liblo">Load exercise library</button>';
  else h+=F('Preset (session recipe)','<select data-swpre="1"'+CX+DIS+'>'+opt([['','Custom (no preset)']].concat(pre.map(function(p){return[p.code,p.label]})),a.pre||'')+'</select>');
  a.ex.forEach(function(e,k){var tag=e.cat||'ANY';
+  if(!e.name&&LIB){var subs=catSubs(e.cat),fi=+e.fs||0,fs=fi?subs[fi-1]:'',used={};a.ex.forEach(function(q){if(q.name)used[q.name.toUpperCase()]=1});
+   var lst=LIB.ex.map(function(x,id){return[x,id]}).filter(function(x){return(!e.cat||x[0].cat===e.cat)&&(!fs||x[0].sub===fs)&&!used[x[0].name.toUpperCase()]});
+   h+='<div class="ac" style="margin:6px 0;border-color:var(--ac)"><div class="hd2"><span class="ab">'+esc(tag)+'</span><b style="flex:1;font-weight:600">Pick '+esc(tag==='ANY'?'exercise':tag)+'</b>'+(DIS?'':'<button class="sm" data-a="swrm:'+sl+':'+i+':'+k+'">x</button>')+'</div>'+
+    '<div class="chipbar">'+['All'].concat(subs).map(function(sn,ci){return'<button class="sm'+(fi===ci?' on':'')+'" data-a="swsub:'+sl+':'+i+':'+k+':'+ci+'">'+esc(sn)+'</button>'}).join('')+'</div>'+
+    (lst.length?lst.slice(0,60).map(function(x){return'<button class="row" data-a="swsel2:'+sl+':'+i+':'+k+':'+x[1]+'"><b>'+esc(x[0].name)+'</b><div class="note" style="margin:0">'+esc(x[0].sub||'General')+' - '+esc(x[0].reps)+' x '+esc(x[0].sets)+'</div></button>'}).join(''):'<div class="note">No matching exercises.</div>')+'</div>';return}
   h+='<div class="ac" style="margin:6px 0"><div class="hd2"><span class="ab">'+esc(tag)+'</span><b style="flex:1;font-weight:600">'+(e.name?esc(e.name):'Pick '+esc(tag==='ANY'?'exercise':tag))+'</b>'+(DIS?'':'<button class="sm" data-a="swpick:'+sl+':'+i+':'+k+'">'+(e.name?'Change':'Pick')+'</button><button class="sm" data-a="swrm:'+sl+':'+i+':'+k+'">x</button>')+'</div>';
   if(e.name)h+='<div class="g3">'+F('Load',S.wmode==='PRESCRIBE'?'<input data-sw="weight" data-ei="'+k+'"'+CX+DIS+' value="'+esc(e.weight||'')+'">':'<input disabled value="'+esc(effW(e.weight))+'">')+F('Reps / time','<input data-sw="reps" data-ei="'+k+'"'+CX+DIS+' value="'+esc(e.reps||'')+'">')+F('Sets','<input data-sw="sets" data-ei="'+k+'"'+CX+DIS+' value="'+esc(e.sets||'')+'">')+'</div>';
   h+='</div>'});
@@ -355,33 +363,52 @@ function pkList(){var pk=S.pk;if(!pk||!LIB)return'';var a=dayS()[pk.sl][+pk.i],u
 function pkHTML(){var pk=S.pk;if(!pk||!LIB)return'';var cats=[],subs=[];LIB.ex.forEach(function(e){if(e.cat&&cats.indexOf(e.cat)<0)cats.push(e.cat)});cats.sort();
  LIB.ex.forEach(function(e){if((!pk.cat||e.cat===pk.cat)&&e.sub&&subs.indexOf(e.sub)<0)subs.push(e.sub)});subs.sort();
  return'<div class="ov"><div class="gs" style="max-height:88vh;overflow-y:auto;border-top-color:var(--ac)"><div style="display:flex;justify-content:space-between;align-items:center"><b>Pick exercise</b><button class="sm" data-a="pkclose">Close</button></div><div class="g2" style="margin-top:8px">'+F('Category','<select data-pkc="1">'+opt([['','All']].concat(cats.map(function(c){return[c,c]})),pk.cat||'')+'</select>')+F('Subcategory','<select data-pks="1">'+opt([['','All']].concat(subs.map(function(c){return[c,c]})),pk.sub||'')+'</select>')+'</div><input id="pkq" placeholder="Search exercise name" value="'+esc(pk.q||'')+'" autocomplete="off"><div id="pklist" style="margin-top:6px">'+pkList()+'</div></div></div>'}
-function actEd(sl,i,a,lk){CX=' data-sl="'+sl+'" data-i="'+i+'"';CY='';DIS=lk?' disabled':'';CXS={sl:sl,i:i};var t=a.t,h='<div class="ac"><div class="hd2"><b>'+sl+(i?' \u00b7 '+(i+1):'')+'</b><select data-lab="1"'+CX+DIS+'>'+opt(LB,t)+'</select></div>';
+function actEd(sl,i,a,lk){CX=' data-sl="'+sl+'" data-i="'+i+'"';CY='';DIS=lk?' disabled':'';CXS={sl:sl,i:i};var t=a.t,h='<div class="ac"><div class="hd2"><b>'+sl+' '+(i+1)+'</b><span class="ab">'+esc(t)+'</span></div>';
  if(t==='RUN'||t==='WALK')h+=ed(a,false);
  else if(t==='SW')h+=swEd(a);
  else if(t==='RIDE'||t==='SWIM')h+=rsEd(a);
- if(i===1&&!lk)h+='<button class="sm" data-a="rmact:'+sl+'">Remove this activity</button>';
- CX='';CY='';DIS='';return h+'</div>'}
+  CX='';CY='';DIS='';return h+'</div>'}
+function bpGet(e,k){var arr=k.charAt(0)==='a'?e.AM:e.PM,ix=k.charAt(1)==='1'?0:1;return(arr&&arr[ix])?arr[ix].t:'NIL'}
+function bpSet(wi,di,k,v){var d=S.weeks[wi].days[di];if(d.link!==null)return;var slot=k.charAt(0)==='a'?'AM':'PM',ix=k.charAt(1)==='1'?0:1,arr=d[slot];
+ if(ix===0){if(v==='NIL'){if(slot==='AM')d.AM=[mkA('NIL')];else d.PM=null;return}
+  if(!arr)arr=d[slot]=[];if(!arr[0]||arr[0].t!==v)arr[0]=mkA(v);return}
+ if(!arr||!arr[0]||arr[0].t==='NIL')return;
+ if(v==='NIL')arr.splice(1);else if(!arr[1]||arr[1].t!==v)arr[1]=mkA(v)}
+function normBP(){try{(S.weeks||[]).forEach(function(w){w.days.forEach(function(d){if(d.link!==null)return;
+ if(d.AM&&d.AM.length>1&&d.AM[0].t==='NIL')d.AM=d.AM.filter(function(a){return a.t!=='NIL'}).slice(0,2);
+ if(d.PM&&d.PM.length&&d.PM[0].t==='NIL')d.PM=d.PM.length>1?d.PM.filter(function(a){return a.t!=='NIL'}).slice(0,2):null})})}catch(e){}}
+function dayHas(wi,di){var e=eff(wi,di);return(e.AM||[]).concat(e.PM||[]).some(function(a){return a.t!=='NIL'})}
+function bpT(){var w=S.weeks[S.cur],n=0,h='<div class="tabs">';
+ S.weeks.forEach(function(x,i){h+='<button data-a="wk:'+i+'" class="'+(i===S.cur?'on':'')+'">Week '+(i+1)+'</button>'});if(S.weeks.length<3)h+='<button data-a="addwk">+ Week</button>';h+='</div>';
+ h+='<div class="cd"><div class="bp"><span></span>'+['AM 1','AM 2','PM 1','PM 2'].map(function(x){return'<span class="bph">'+x+'</span>'}).join('')+'</div>';
+ w.days.forEach(function(x,i){var e=eff(S.cur,i),lk=x.link!==null,dt=dOf(S.cur,x.n);
+  h+='<div class="bp"><b>'+esc(x.n)+(dt?'<small>'+esc(fD(dt))+'</small>':'')+'</b>'+['a1','a2','p1','p2'].map(function(k){var v=bpGet(e,k),off=lk||(k==='a2'&&bpGet(e,'a1')==='NIL')||(k==='p2'&&bpGet(e,'p1')==='NIL');if(v!=='NIL')n++;
+   return'<select data-bp="1" data-bpd="'+i+'" data-bpk="'+k+'"'+(off?' disabled':'')+'>'+opt(LB,v)+'</select>'}).join('')+'</div>'+(lk?'<div class="note">'+esc(x.n)+' is a copy of '+esc(w.days[x.link].n)+'.</div>':'')});
+ h+='<div class="note">Sessions in Week '+(S.cur+1)+': <b>'+n+'</b>. AM 2 opens only when AM 1 is not NIL, and PM 2 only when PM 1 is not NIL. Run types, presets and steps are chosen in Planning.</div>'+(S.weeks.length>1?'<button class="sm" data-a="bpcopy">Copy this week to all weeks</button>':'')+'<button class="sm" data-a="tab:w">Go to Planning</button></div>';
+ return h}
 function setupT(){var race=S.ptype==='Race day',inFrame=window.top!==window;CX='';CY='';DIS='';CXS={sl:'',i:0};
- return'<div class="cd"><span class="fl">Access code (saved on this phone)</span><input type="password" data-code="1" value="'+esc(S.code||'')+'" autocomplete="off"><div class="note">Needed for the PDF, email and Google Sheet. It is not stored in the page code.</div></div><div class="cd">'+F('Find client (name or mobile)','<input id="clq" placeholder="Type 2 or more letters" autocomplete="off"><div id="clres"></div>')+F('Contact','<button data-a="pick">Pick from contacts</button>')+F('Client name (used to name a new Sheet)','<input data-k="name" value="'+esc(S.name)+'">')+(S.name&&S.phone?'<button class="sm" data-a="clsave">Save to client list</button>':'')+(inFrame?'<div class="note warn">Contact picker does not work inside a preview frame. Use the hosted page in Chrome, or type the details.</div>':'')+'<div class="g2">'+F('Mobile','<input data-k="phone" value="'+esc(S.phone)+'" type="tel">')+F('Email','<input data-k="email" value="'+esc(S.email)+'" type="email">')+'</div></div>'+
+ return'<div class="cd"><span class="fl">Access code (saved on this phone)</span><input type="password" data-code="1" value="'+esc(S.code||'')+'" autocomplete="off"><div class="note">Needed for the PDF, email and Google Sheet. It is not stored in the page code.</div></div><div class="cd">'+F('Client (type a name or mobile)','<input id="clq" value="'+esc(S.name)+'" placeholder="Type 2 or more letters" autocomplete="off"><div id="clres"></div>')+(S.name&&S.phone?'<button class="sm" data-a="clsave">Save to client list</button>':'')+'<button class="sm" data-a="pick">Or pick from phone contacts</button>'+(inFrame?'<div class="note warn">Contact picker does not work inside a preview frame. Use the hosted page in Chrome, or type the details.</div>':'')+'<div class="g2">'+F('Mobile','<input data-k="phone" value="'+esc(S.phone)+'" type="tel">')+F('Email','<input data-k="email" value="'+esc(S.email)+'" type="email">')+'</div></div>'+
  '<div class="cd"><span class="fl">Plan type</span><div class="g2">'+['Weekly plan','Race day'].map(function(p){return'<button data-a="ptype:'+p+'" class="'+(S.ptype===p?'on':'')+'">'+p+'</button>'}).join('')+'</div>'+
  (race?'':'<div class="g2">'+F('Start date (optional)','<input type="date" data-k="start" value="'+esc(S.start)+'">')+F('Show dates in plan','<div class="g2" style="margin:0">'+[['1','Yes'],['0','No']].map(function(o){return'<button data-a="dates:'+o[0]+'" class="'+((S.showDates?'1':'0')===o[0]?'on':'')+'"'+(S.start?'':' disabled')+'>'+o[1]+'</button>'}).join('')+'</div>')+'</div><div class="note">With a start date, the message and PDF say when the plan starts, for example "Plan starts from Friday 23rd October 2026".</div>')+'</div>'+
  (race?'<div class="cd"><b>Race</b>'+ed(S.race,true)+'</div>':'')+'<div class="cd"><span class="fl">Strength weights</span><div class="g2">'+[['SELF','Self Select'],['PRESCRIBE','Prescribe weights']].map(function(o){return'<button data-a="wmode:'+o[0]+'" class="'+((S.wmode||'SELF')===o[0]?'on':'')+'">'+o[1]+'</button>'}).join('')+'</div><div class="note">Library: '+(LIB?LIB.ex.length+' exercises, '+LIB.pre.length+' presets':'not loaded yet')+'</div><button class="sm" data-a="liblo">Refresh library</button></div>'+acc('chk','Setup check ('+PAGE_VERSION+')','<button data-a="check">Check setup</button><div class="note" style="white-space:pre-line">'+esc(S.chk||'')+'</div>')+'<button data-a="reset">'+(armed?'Tap again to confirm reset':'Reset everything')+'</button>'}
 function dayEditor(w,d,lk,e){var h='<div class="cd" style="margin:0 0 8px;border-color:var(--ac)">',op=S.open||{};
  if(lk)h+='<div class="note warn">'+d.n+' is a copy of '+w.days[d.link].n+' and is locked. Edit '+w.days[d.link].n+' to change it.</div><button class="sm" data-a="unlink">Unlink to edit '+d.n+' separately</button>';
  h+='<div class="sess">';
- ['AM','PM'].forEach(function(sl){var s=e[sl];if(!s)return;h+='<div>'+s.map(function(a,i){return actEd(sl,i,a,lk)}).join('')+(!lk&&s.length<2&&s[0].t!=='NIL'?'<button class="sm" data-a="addact:'+sl+'">+ Add another activity to '+sl+'</button>':'')+(!lk&&sl==='PM'?'<button class="sm" data-a="rmpm">Remove PM session</button>':'')+'</div>'});
+ ['AM','PM'].forEach(function(sl){var s=e[sl];if(!s)return;h+='<div>'+s.map(function(a,i){return a.t==='NIL'?'':actEd(sl,i,a,lk)}).join('')+'</div>'});
  h+='</div>';
- if(!lk&&!e.PM)h+='<button class="sm" data-a="addpm">+ Add PM session</button>';
  if(!lk)h+='<button class="sm" data-a="tog:dup">'+(op.dup?'Hide duplicate options':'Duplicate this day...')+'</button>'+(op.dup?'<div class="fl" style="margin-top:8px">Duplicate this day to (linked copies, locked)</div><div class="ch">'+w.days.map(function(x,i){return x===d?'':'<label class="chip"><input type="checkbox" data-d="'+i+'"'+(S.dup.indexOf(i)>-1?' checked':'')+'> '+x.n+'</label>'}).join('')+'</div><button data-a="dup" class="sm">Duplicate</button>':'');
  return h+'</div>'}
 function weeksT(){var w=S.weeks[S.cur],mp=missing(),h='<div class="tabs">';
  S.weeks.forEach(function(x,i){h+='<button data-a="wk:'+i+'" class="'+(i===S.cur?'on':'')+'">Week '+(i+1)+'</button>'});if(S.weeks.length<3)h+='<button data-a="addwk">+ Week</button>';h+='</div>';
  var sm=weekSummary(S.cur);if(!sm.empty)h+=acc('wsum','Week '+(S.cur+1)+' summary'+(sm.net!=='-'?': net '+sm.net:''),sumBody(sm));
- w.days.forEach(function(x,i){var e2=eff(S.cur,i),am=slotT(e2.AM),pm=slotT(e2.PM);h+='<button data-a="sel:'+i+'" class="row'+(i===S.sel?' on':'')+'"><b>'+esc(lab(S.cur,x.n))+'</b>'+(x.link!==null?' &nbsp;copy of '+w.days[x.link].n+' (locked)':'')+(mp.some(function(q){return q.wi===S.cur&&q.di===i})?' <span class="warn">pace missing</span>':'')+'<div class="note" style="margin:0;color:inherit">AM: '+esc(am||'NIL')+(e2.PM?' | PM: '+esc(pm||'NIL'):'')+'</div></button>';if(i===S.sel)h+=dayEditor(w,x,x.link!==null,e2)});
+ if(S.sel>=0&&!dayHas(S.cur,S.sel)){for(var f0=0;f0<7;f0++){if(dayHas(S.cur,f0)){S.sel=f0;break}}}
+ h+='<button class="sm" data-a="openall">'+(S.openAll?'Close all days':'Open all days')+'</button>';
+ w.days.forEach(function(x,i){var e2=eff(S.cur,i),am=slotT(e2.AM),pm=slotT(e2.PM);if(!dayHas(S.cur,i)){h+='<div class="row off"><b>'+esc(lab(S.cur,x.n))+'</b> <span class="note" style="display:inline;margin:0">Rest day</span></div>';return}
+ h+='<button data-a="sel:'+i+'" class="row'+(i===S.sel?' on':'')+'"><b>'+esc(lab(S.cur,x.n))+'</b>'+(x.link!==null?' &nbsp;copy of '+w.days[x.link].n+' (locked)':'')+(mp.some(function(q){return q.wi===S.cur&&q.di===i})?' <span class="warn">pace missing</span>':'')+'<div class="note" style="margin:0;color:inherit">AM: '+esc(am||'NIL')+(e2.PM?' | PM: '+esc(pm||'NIL'):'')+'</div></button>';if(i===S.sel||S.openAll)h+=dayEditor(w,x,x.link!==null,e2)});
  h+=acc('weeks','Copy and build weeks',F('When copying, change distances by','<select data-k="prog" data-n="1">'+opt([[0,'No change'],[0.05,'+5%'],[0.1,'+10%']],S.prog)+'</select>')+'<div class="g2"><button data-a="cpn"'+(S.cur>=2?' disabled':'')+'>Copy to Week '+(S.cur+2)+'</button><button data-a="cpa"'+(S.cur>=2?' disabled':'')+'>Copy to all later</button><button data-a="nb"'+(S.weeks.length>=3?' disabled':'')+'>New blank week</button><button data-a="rm"'+(S.weeks.length<=1?' disabled':'')+'>Remove Week '+(S.cur+1)+'</button></div>');
  return h}
 function logRow(ch){var d=new Date(),P=plan();return[['Logged at',d.toDateString()+', '+d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})],['Client',S.name||'(name)'],['Mobile',S.phone||'-'],['Email',S.email||'-'],['Plan',S.ptype+(P.race?'':', '+S.weeks.length+' week(s)')],['Channel',ch],['Message',msgText(P).replace(/\n/g,' ').slice(0,70)+'...']]}
-function loadPersist(){S.gate=null;S.go=false;S.pk=null;if(!S.wmode)S.wmode='SELF';migrateRS();if(S.sumOn===undefined)S.sumOn=true;if(!S.sendMode)S.sendMode='link';S.mk=false;if(S.shareNew===undefined)S.shareNew=true;S.busy=null;S._shown='';if(!S.open)S.open={msg:true};try{S.code=localStorage.getItem('rp_code')||'';var sh=localStorage.getItem('rp_sheet');S.sheet=sh?JSON.parse(sh):null}catch(e){S.code=S.code||'';S.sheet=S.sheet||null}}
+function loadPersist(){normBP();S.gate=null;S.go=false;S.pk=null;if(!S.wmode)S.wmode='SELF';migrateRS();if(S.sumOn===undefined)S.sumOn=true;if(!S.sendMode)S.sendMode='link';S.mk=false;if(S.shareNew===undefined)S.shareNew=true;S.busy=null;S._shown='';if(!S.open)S.open={msg:true};try{S.code=localStorage.getItem('rp_code')||'';var sh=localStorage.getItem('rp_sheet');S.sheet=sh?JSON.parse(sh):null}catch(e){S.code=S.code||'';S.sheet=S.sheet||null}}
 function dOf(wi,day){if(!S.start)return null;var p=S.start.split('-'),b=new Date(+p[0],+p[1]-1,+p[2]);return new Date(b.getFullYear(),b.getMonth(),b.getDate()-((b.getDay()+6)%7)+7*wi+DN.indexOf(day))}
 function fD(d){return d.getDate()+' '+MN[d.getMonth()]}
 function tabTitle(){var P=plan(),n=new Date();if(P.race||!S.start)return(P.race?'Race day ':'Plan ')+fD(n)+' '+n.getFullYear();var p=S.start.split('-'),b=new Date(+p[0],+p[1]-1,+p[2]),e=dOf(S.weeks.length-1,'Sun');return fD(b)+(b.getFullYear()!==e.getFullYear()?' '+b.getFullYear():'')+' - '+fD(e)+' '+e.getFullYear()}
@@ -471,9 +498,9 @@ function api(extra,light){if(!S.code)return Promise.reject(new Error('enter your
  var body;if(light)body=Object.assign({token:S.code},extra);else{var P=plan();body=Object.assign({token:S.code,html:pdfDoc(P),name:S.name,phone:S.phone,email:S.email,plan:S.ptype+(P.race?'':', '+S.weeks.length+' week(s)'),message:finalMsg()},extra)}
  return fetch(ENDPOINT,{method:'POST',body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error==='wrong access code'?'wrong access code. Check it on the Setup tab':(j.error||'failed'));return j})}
 function dl(b64,name){var bin=atob(b64),u=new Uint8Array(bin.length),i;for(i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
-function render(){S.sel=Math.min(S.sel,6);var race=S.ptype==='Race day';if(race&&S.tab==='w')S.tab='s';
- var h='<div class="tabs">'+[['s','Setup'],['w','Planning'],['o','Output']].map(function(t){return'<button data-a="tab:'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'"'+(t[0]==='w'&&race?' disabled':'')+'>'+t[1]+'</button>'}).join('')+'</div>';
- $('app').innerHTML=h+(S.tab==='s'?setupT():S.tab==='w'?weeksT():outT())+gateHTML()+pkHTML();if(S.status&&S.status!==S._shown){S._shown=S.status;showToast(S.status)}try{localStorage.setItem('rp7',JSON.stringify(S))}catch(e){}}
+function render(){S.sel=Math.min(S.sel,6);var race=S.ptype==='Race day';if(race&&(S.tab==='w'||S.tab==='b'))S.tab='s';
+ var h='<div class="tabs">'+[['s','Setup'],['b','Blueprint'],['w','Planning'],['o','Output']].map(function(t){return'<button data-a="tab:'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'"'+((t[0]==='w'||t[0]==='b')&&race?' disabled':'')+'>'+t[1]+'</button>'}).join('')+'</div>';
+ $('app').innerHTML=h+(S.tab==='s'?setupT():S.tab==='b'?bpT():S.tab==='w'?weeksT():outT())+gateHTML()+pkHTML();if(S.status&&S.status!==S._shown){S._shown=S.status;showToast(S.status)}try{localStorage.setItem('rp7',JSON.stringify(S))}catch(e){}}
 function cl(o){return JSON.parse(JSON.stringify(o))}
 function copyW(w,f){var c=cl(w);if(f!==1)c.days.forEach(function(d){['AM','PM'].forEach(function(sl){(d[sl]||[]).forEach(function(a){
  if(a.seq)a.seq.forEach(function(b){if(b.k!=='step')return;if(a.type==='RUN-WALK')b.reps=Math.max(1,Math.round(b.reps*f));else if(a.type!=='INTERVAL RUN'&&(+b.reps||1)<2&&b.unit!=='sec'){var u=b.unit==='m'?50:0.5;b.len=Math.round(b.len*f/u)*u}});
@@ -491,6 +518,7 @@ document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el
  if(d.lab!==undefined){dayS()[d.sl][+d.i]=mkA(el.value);render();return}
  if(d.k!==undefined)S[d.k]=v;
  else if(d.d!==undefined){var i=+d.d,j=S.dup.indexOf(i);if(j>-1)S.dup.splice(j,1);else S.dup.push(i);return}
+ else if(d.bp!==undefined){bpSet(S.cur,+d.bpd,d.bpk,el.value)}
  else if(d.swpre!==undefined){var s7=dayS()[d.sl][+d.i];applySwPre(s7,el.value)}
  else if(d.sw!==undefined){var s8=dayS()[d.sl][+d.i];s8.ex[+d.ei][d.sw]=el.value;s8.ovr=null}
  else if(d.pkc!==undefined){S.pk.cat=el.value;S.pk.sub=''}
@@ -518,8 +546,8 @@ document.addEventListener('change',function(e){var el=e.target,d=el.dataset,v=el
  render()});
 document.addEventListener('input',function(e){if(e.target.dataset.out){S.out=e.target.value;$('bub').innerHTML=bub(finalMsg())}
  if(e.target.id==='pkq'&&S.pk){S.pk.q=e.target.value;$('pklist').innerHTML=pkList()}
- if(e.target.id==='clq'){clearTimeout(window._cs);var cq=e.target.value.trim();window._cs=setTimeout(function(){if(cq.length<2){$('clres').innerHTML='';return}
-  api({action:'clientSearch',q:cq},true).then(function(j){window.CLR=j.clients||[];$('clres').innerHTML=window.CLR.length?window.CLR.map(function(c,i){return'<button class="row" data-a="clpick:'+i+'"><b>'+esc(c.name)+'</b><div class="note" style="margin:0">'+esc(c.mobile||'No mobile')+(c.email?' - '+esc(c.email):'')+'</div></button>'}).join(''):'<div class="note">No match. Type the details below and tap Save to client list.</div>'}).catch(function(x){$('clres').innerHTML='<div class="note warn">'+esc(x.message)+'</div>'})},350)}
+ if(e.target.id==='clq'){S.name=e.target.value;clearTimeout(window._cs);var cq=e.target.value.trim();window._cs=setTimeout(function(){if(cq.length<2){$('clres').innerHTML='';return}
+  api({action:'clientSearch',q:cq},true).then(function(j){window.CLR=j.clients||[];$('clres').innerHTML=window.CLR.length?window.CLR.map(function(c,i){return'<button class="row" data-a="clpick:'+i+'"><b>'+esc(c.name)+'</b><div class="note" style="margin:0">'+esc(c.mobile||'No mobile')+(c.email?' - '+esc(c.email):'')+'</div></button>'}).join('')+'<button class="row" data-a="clnew">Use &quot;'+esc(cq.toUpperCase())+'&quot; as a new client</button>':'<button class="row" data-a="clnew">No match. Use &quot;'+esc(cq.toUpperCase())+'&quot; as a new client</button>'}).catch(function(x){$('clres').innerHTML='<div class="note warn">'+esc(x.message)+'</div>'})},350)}
  if(e.target.id==='shq'){clearTimeout(window._sq);var q=e.target.value;window._sq=setTimeout(function(){api({action:'listSheets',q:q},true).then(function(j){S.found=j.sheets||[];$('shres').innerHTML=resHTML()}).catch(function(x){$('shres').innerHTML='<div class="note warn">'+esc(x.message)+'</div>'})},400)}});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b)return;act(b.dataset.a)});
 async function act(raw){var a=raw.split(':'),k=a[0],w=S.weeks[S.cur],j;
@@ -535,15 +563,20 @@ async function act(raw){var a=raw.split(':'),k=a[0],w=S.weeks[S.cur],j;
  else if(k==='toastx'){$('toast').innerHTML=''}
  else if(k==='sendmode'){S.sendMode=a[1]}
  else if(k==='wmode'){S.wmode=a[1]}
+ else if(k==='openall'){S.openAll=!S.openAll}
+ else if(k==='bpcopy'){var wi0=S.cur;S.weeks.forEach(function(w2,wj){if(wj===wi0)return;w2.days.forEach(function(d2,di){if(d2.link!==null)return;var src=eff(wi0,di);['a1','a2','p1','p2'].forEach(function(kk){bpSet(wj,di,kk,bpGet(src,kk))})})});S.status='Blueprint copied to all weeks.'}
  else if(k==='liblo'){S.status='Loading the library...';render();try{await loadLib(true);S.status='Library loaded: '+LIB.ex.length+' exercises, '+LIB.pre.length+' presets.'}catch(x){S.status='Library failed: '+x.message}}
  else if(k==='swpick'||k==='swadd'){var okL=true;try{await loadLib()}catch(x){okL=false;S.status='Could not load the library: '+x.message}
   if(okL){var sa=actOf(a[1],a[2]);sa.ex=sa.ex||[];var idx=+a[3];if(k==='swadd'){sa.ex.push({cat:'',name:'',link:'',weight:'',dose:'',reps:'',sets:''});idx=sa.ex.length-1}
    S.pk={sl:a[1],i:+a[2],idx:idx,cat:sa.ex[idx].cat||'',sub:'',q:''}}}
  else if(k==='swsel'){var e1=LIB.ex[+a[1]],sa2=actOf(S.pk.sl,S.pk.i);sa2.ex[S.pk.idx]={cat:e1.cat,name:e1.name,link:e1.link,weight:e1.weight,dose:e1.dose,reps:e1.reps,sets:e1.sets};sa2.ovr=null;S.pk=null}
  else if(k==='pkclose'){S.pk=null}
+ else if(k==='swsub'){var sb=actOf(a[1],a[2]);sb.ex[+a[3]].fs=+a[4]}
+ else if(k==='swsel2'){var e3=LIB.ex[+a[4]],sb2=actOf(a[1],a[2]);sb2.ex[+a[3]]={cat:e3.cat||sb2.ex[+a[3]].cat,name:e3.name,link:e3.link,weight:e3.weight,dose:e3.dose,reps:e3.reps,sets:e3.sets};sb2.ovr=null}
  else if(k==='swrm'){var sa3=actOf(a[1],a[2]);sa3.ex.splice(+a[3],1);sa3.ovr=null}
  else if(k==='swauto'){var sa4=actOf(a[1],a[2]);try{await loadLib()}catch(x){S.status='Could not load the library: '+x.message}
   if(LIB){var usedN={};sa4.ex.forEach(function(e){if(e.name)usedN[e.name.toUpperCase()]=1});sa4.ex.forEach(function(e,ix){if(e.name)return;var pool=LIB.ex.filter(function(x){return(!e.cat||x.cat===e.cat)&&!usedN[x.name.toUpperCase()]});if(pool.length){var pp=pool[Math.floor(Math.random()*pool.length)];usedN[pp.name.toUpperCase()]=1;sa4.ex[ix]={cat:pp.cat,name:pp.name,link:pp.link,weight:pp.weight,dose:pp.dose,reps:pp.reps,sets:pp.sets}}});sa4.ovr=null}}
+ else if(k==='clnew'){S.name=String(S.name||'').trim().toUpperCase();S.phone='';S.email=''}
  else if(k==='clpick'){var cc=(window.CLR||[])[+a[1]];if(cc){S.name=cc.name;S.phone=cc.mobile||'';S.email=cc.email||''}}
  else if(k==='clsave'){if(!S.name||!S.phone)S.status='Add the client name and mobile first.';else{S.status='Saving to the client list...';api({action:'clientAdd',name:S.name,mobile:S.phone,email:S.email},true).then(function(){S.status='Saved to the client list.';render()}).catch(function(x){S.status='Could not save: '+x.message;render()})}}
  else if(k==='mklink'){if(S.busy)return;S.busy='link';S.status='Making the link...';render();try{await mkLink();S.status='Link ready. It works for 45 days.'}catch(x){S.status='Link failed: '+x.message}S.busy=null}
